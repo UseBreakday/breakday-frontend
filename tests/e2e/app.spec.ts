@@ -90,6 +90,8 @@ test('starting a vault, with a name that tries to be code', async ({ page }) => 
   await page.getByRole('button', { name: '3 months' }).click();
   await expect(page.locator('#new-mid')).toContainText('91 days away');
   await next.click();
+  await expect(page.getByRole('radio', { name: /Two-day wait/ })).toBeChecked();
+  await next.click();
   await next.click();
   await page.getByRole('button', { name: '$25' }).click();
   await expect(page.locator('#new-mid')).toHaveText('$25');
@@ -117,12 +119,16 @@ test('a plan comes before the wallet, and survives leaving the page', async ({ p
   await next.click();
   await page.getByRole('button', { name: '6 months' }).click();
   await next.click();
+  await page.getByRole('radio', { name: /Emergency/ }).click();
+  await page.getByRole('button', { name: '50%' }).click();
+  await next.click();
   await page.goto('/#home');
   await page.reload();
   await page.locator('#nav-go').click();
   await expect(page.getByRole('heading', { level: 1, name: 'How much goes in first?' })).toBeVisible();
   await next.click();
   await expect(page.locator('.check')).toContainText('$1,234.56');
+  await expect(page.locator('.check')).toContainText('50% once, or wait two days');
   await expect(page.locator('#shut-it')).toHaveCount(0);
   await page.locator('#new-low').getByRole('button', { name: 'Connect a wallet' }).click();
   await expect(page.locator('#sheet')).toContainText('Never use a wallet that holds real money');
@@ -135,8 +141,8 @@ test('a refused payment is explained and changes nothing', async ({ page }) => {
   await page.evaluate(() => {
     const day = 864e5;
     (window as unknown as { useStore(s: unknown): void }).useStore({
-      sample: false, address: 'G' + 'A'.repeat(55), state: 'ready', wallet: 500000000n, refresh: async () => {},
-      vaults: [{ id: 0, kind: 'rent', name: 'Rent', target: 9000000000n, saved: 250000000n, createdAt: Date.now() - day, openAt: Date.now() + 60 * day, earlyAt: null, closed: false }],
+      sample: false, address: 'G' + 'A'.repeat(55), state: 'ready', wallet: 500000000n, gifts: [], refresh: async () => {},
+      vaults: [{ id: 0, kind: 'rent', name: 'Rent', target: 9000000000n, saved: 250000000n, createdAt: Date.now() - day, openAt: Date.now() + 60 * day, earlyAt: null, closed: false, rule: 'wait', percent: 0, shareUsed: false, accepting: false, giver: null }],
       deposit: async () => { throw new Error('down'); },
     });
   });

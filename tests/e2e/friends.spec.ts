@@ -22,8 +22,8 @@ async function realVault(page: Page) {
   await page.goto('/#vault-0');
   await page.evaluate(address => {
     const day = 864e5;
-    (window as unknown as { useStore(s: unknown): void }).useStore({ sample: false, address, state: 'ready', wallet: 500000000n, refresh: async () => {},
-      vaults: [{ id: 0, kind: 'rent', name: 'Rent', target: 9000000000n, saved: 250000000n, createdAt: Date.now() - day, openAt: Date.now() + 60 * day, earlyAt: null, closed: false }] });
+    (window as unknown as { useStore(s: unknown): void }).useStore({ sample: false, address, state: 'ready', wallet: 500000000n, gifts: [], refresh: async () => {},
+      vaults: [{ id: 0, kind: 'rent', name: 'Rent', target: 9000000000n, saved: 250000000n, createdAt: Date.now() - day, openAt: Date.now() + 60 * day, earlyAt: null, closed: false, rule: 'wait', percent: 0, shareUsed: false, accepting: false, giver: null }] });
   }, ME);
 }
 test.beforeEach(async ({ page }) => { await page.addInitScript(() => localStorage.setItem('breakday-settings', JSON.stringify({ toured: true }))); problems = []; calls = []; page.on('pageerror', e => problems.push(e.message)); });
@@ -102,7 +102,7 @@ test('a sign-in request that isn’t one never reaches the wallet', async ({ pag
   await page.evaluate(address => {
     const w = window as unknown as { asked: boolean; useStore(s: unknown, sign: unknown): void };
     w.asked = false;
-    w.useStore({ sample: false, address, state: 'ready', wallet: 1n, refresh: async () => {}, vaults: [{ id: 0, kind: 'rent', name: 'Rent', target: 9n, saved: 1n, createdAt: Date.now(), openAt: Date.now() + 864e6, earlyAt: null, closed: false }] }, async () => { w.asked = true; return 'x'; });
+    w.useStore({ sample: false, address, state: 'ready', wallet: 1n, gifts: [], refresh: async () => {}, vaults: [{ id: 0, kind: 'rent', name: 'Rent', target: 9n, saved: 1n, createdAt: Date.now(), openAt: Date.now() + 864e6, earlyAt: null, closed: false, rule: 'wait', percent: 0, shareUsed: false, accepting: false, giver: null }] }, async () => { w.asked = true; return 'x'; });
   }, ME);
   await page.getByRole('button', { name: 'Sign in to choose a friend' }).click();
   await page.getByRole('button', { name: 'Sign in with your wallet' }).click();

@@ -142,3 +142,9 @@ fieldset.faces{border:0;margin:0;padding:0}.faces legend{font-size:15px;color:va
 @media(max-width:600px){.cover.big{height:110px}.mem{flex-wrap:wrap}.cheers{width:100%;padding-left:57px;margin-top:-6px}.story{width:76%}}
 @media(prefers-reduced-motion:reduce){.bars .now{background:#fff}}
 dialog .form label.tog{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:6px 0}dialog .form .tog b,dialog .form .tog small{display:block}dialog .faces{gap:8px}dialog .faces .ava{width:40px;height:40px}#vault-side .card .tog{padding:10px 0}#vault-side .card .soft+.tog{margin-top:8px}
+
+/* kinds of lock, gifts */
+.rules{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:min(620px,100%);margin:20px auto 0}.rules button{display:grid;gap:4px;text-align:left;padding:16px 20px;border-radius:22px;background:rgba(255,255,255,.13);color:#fff}.rules button b{font-size:18px}.rules button span{font-size:15px;opacity:.75}.rules [aria-checked=true]{background:#fff;color:#000}.rules button:disabled{opacity:.45;cursor:default}
+.sure{display:flex;gap:13px;align-items:flex-start;text-align:left;width:min(460px,100%);margin:18px auto 0;font-size:16px;cursor:pointer}.sure input{flex:none;width:24px;height:24px;margin:0;accent-color:#ff9a3c}.hold:disabled{opacity:.4;pointer-events:none}
+.solo .stage.long{min-height:1260px}.solo .stage.taller{min-height:1010px}.face{margin-bottom:10px}.gift .big1{font-size:44px;line-height:1}.gift h2{font-size:26px}.face{font-style:normal;font-size:clamp(34px,4.500vw,58px);line-height:1.1;display:block}.said{font-size:clamp(19px,2vw,25px)!important;color:#fff!important}b.addr{word-break:break-all;font-weight:600}
+@media(max-width:600px){.solo .stage.long{min-height:1230px}#sky-new.tall{min-height:830px}#sky-new.taller{min-height:960px}.rules{grid-template-columns:1fr;gap:8px;margin-top:14px}.rules button{padding:11px 18px;border-radius:18px}}

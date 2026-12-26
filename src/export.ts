@@ -1,7 +1,7 @@
 import { usd } from './money';
 import type { Moment } from './stats';
 
-export const WHAT: Record<string, string> = { created: 'Started', deposited: 'Put in', early_asked: 'Asked to open early', early_cancelled: 'Kept it shut', opened: 'Opened' };
+export const WHAT: Record<string, string> = { created: 'Started', deposited: 'Put in', early_asked: 'Asked to open early', early_cancelled: 'Kept it shut', opened: 'Opened', contributed: 'Someone added', taken: 'Took out' };
 export const explorer = (tx: string): string => `https://stellar.expert/explorer/testnet/tx/${tx}`;
 const exact = (amount: bigint | null) => { if (amount === null) return ''; const s = amount.toString().padStart(8, '0'); return `${s.slice(0, -7)}.${s.slice(-7)}`.replace(/0{1,5}$/, ''); };
 /** Quotes everything, and stops spreadsheets from running a vault's name as a formula. */

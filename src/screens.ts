@@ -56,7 +56,7 @@ export function dashboard(s: Scene, filter: Filter, sort: Sort, card: (v: Vault,
     ${store.vaults.length ? strip : ''}${s.moments ? (deposits(s.moments).length ? '<div class="card chart"><div class="top"><h3>What you’ve put in</h3><a class="txt" href="#insights">See more</a></div><div class="plot" data-plot="growth" tabindex="0"></div></div>' : '') : s.canSignIn && store.vaults.length ? SIGN('how your savings grow') : ''}
     ${store.vaults.length ? `<div class="tools"><div class="chips" role="group" aria-label="Which vaults to show">${FILTERS.map(([k, t]) => `<button type="button" data-filter="${k}" aria-pressed="${k === filter}">${t}</button>`).join('')}</div><label class="sort"><span>Sort by</span><select data-sort>${SORTS.map(([k, t]) => `<option value="${k}" ${k === sort ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>` : ''}
     <div class="grid">${list.length ? list.map((v, i) => card(v, !i)).join('') : store.vaults.length ? '<div class="empty"><h2>None here.</h2><p>No vaults match this. Try “All”.</p></div>' : '<div class="empty"><h2>Nothing locked yet.</h2><p>Pick something you’re waiting for, choose the day, and put the first few dollars in.</p></div>'}<a class="v add" href="#new"><svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24"/><path d="M26 16v20M16 26h20"/></svg>Start a vault</a></div>
-    <div class="nudge"><a href="#ideas"><b>Need an idea?</b><span>Challenges and ready-made plans</span></a><a href="#coach"><b>Not sure how much?</b><span>Ask the savings coach</span></a><a href="#groups"><b>Saving with others?</b><span>Start or see a group</span></a>${wrappedCard(s)}</div>
+    <div class="nudge"><a href="#ideas"><b>Need an idea?</b><span>Challenges and ready-made plans</span></a><a href="#coach"><b>Not sure how much?</b><span>Ask the savings coach</span></a><a href="#groups"><b>Saving with others?</b><span>Start or see a group</span></a><a href="#gifts"><b>Give someone a gift</b><span>Locked until their day</span></a>${wrappedCard(s)}</div>
     ${upNext(s, s.plans)}${track ? `<h2 class="sec">To stay on track</h2><div class="list pacing">${track}</div>` : ''}
     ${recent.length ? `<div class="top sec"><h2>Lately</h2><a class="txt" href="#insights">See everything</a></div><div class="list log">${recent.map(m => row(m, nameOf(s)(m.vaultId))).join('')}</div>` : ''}${RATES()}`;
 }
@@ -132,6 +132,8 @@ export function notices(s: Scene, letters: Letter[], now = Date.now()): Notice[]
       if (v && was < v.target && was + m.amount >= v.target) add(v, m.at + 2, `${q} reached its goal.`);
     }
     if (m.type === 'opened') add(v, m.at, `You opened ${q}. ${m.amount === null ? 'The money' : money(m.amount)} went back to your wallet.`);
+    if (m.type === 'taken' && m.amount !== null) add(v, m.at, `You took ${money(m.amount)} out of ${q}.`);
+    if (m.type === 'contributed' && m.amount !== null) add(v, m.at, `${v?.giver ? 'Your gift is here.' : 'Someone added'} ${money(m.amount)}${v?.giver ? ' is' : ' to'} ${v?.giver ? `in ${q}` : q}.`);
     if (m.type === 'early_cancelled') add(v, m.at, `You kept ${q} shut.`);
   }
   for (const p of s.plans) {

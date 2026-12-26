@@ -28,6 +28,8 @@ The web app for Breakday. Put USDC in a vault, choose a day, and it stays shut u
 With the [backend](https://github.com/UseBreakday/breakday-backend) connected, you can also:
 
 - Choose one friend, by email or with a link for WhatsApp. They can write to you, and see your progress only if you allow it
+- Pick what happens if you need it sooner: wait two days, take a part once, take any amount, or nothing at all
+- Let family and friends add money with a link, and give someone a gift that opens on their day
 - Save with a group. Everyone keeps their own vault, and a group never holds money
 - Look back on your year in a few cards, and share one with the amounts hidden
 - Get an email before a vault opens

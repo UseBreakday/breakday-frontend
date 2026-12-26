@@ -2,6 +2,8 @@ import { config } from './config';
 import type { Rates } from './currency';
 import type { Category, Plan, Skip } from './habits';
 import type { Prefs } from './prefs';
+import type { Added, Card, CardText, GiftView, Pot, PotView } from './gifts';
+import type { Rule } from './types';
 import type { Cheer, Group, GroupPlan, Member, Preview } from './together';
 import type { Moment as Happened } from './stats';
 import { Shown } from './types';
@@ -22,6 +24,8 @@ export interface Visit {
 /** History, settings, friends and reminders. Saving and opening never depend on any of this. */
 export const serviceOn = config.apiUrl !== '';
 
+interface RawRule { tag: string; percent: number | null }
+const rule = (r: RawRule) => ({ rule: r.tag.toLowerCase() as Rule, percent: r.percent ?? 0 });
 /** How someone appears in a group. */
 export interface InGroup { displayName: string; vaultId: number; showAmount: boolean }
 
@@ -77,6 +81,18 @@ export const api = {
   leaveGroup: (id: string) => call<void>('DELETE', `/groups/${id}/me`),
   kick: (id: string, member: string) => call<void>('DELETE', `/groups/${id}/members/${member}`),
   cheer: (id: string, to: string, kind: Cheer) => call<void>('POST', `/groups/${id}/react`, { to, kind }),
+  pots: async () => (await call<{ pots: Pot[] }>('GET', '/pots')).pots,
+  makePot: async (id: number, p: { ownerName: string; showProgress: boolean }) => (await call<{ link: string }>('PUT', `/vaults/${id}/pot`, p)).link,
+  stopPot: (id: number) => call<void>('DELETE', `/vaults/${id}/pot`),
+  pot: async (token: string): Promise<PotView> => { const p = await call<Omit<PotView, 'rule' | 'percent'> & { rule: RawRule }>('GET', `/pot/${token}`); return { ...p, ...rule(p.rule), openAt: p.openAt * 1000 }; },
+  added: async (): Promise<Added[]> => (await call<{ items: (Omit<Added, 'amount'> & { amount: string })[] }>('GET', '/added')).items.map(a => ({ ...a, amount: BigInt(a.amount), at: a.at * 1000 })),
+  note: (n: { txHash: string; name: string; text: string }) => call<void>('POST', '/notes', n),
+  cards: async () => (await call<{ cards: Card[] }>('GET', '/cards')).cards,
+  makeCard: async (giftId: number, c: CardText) => (await call<{ link: string }>('POST', '/cards', { giftId, ...c })).link,
+  card: async (token: string): Promise<GiftView> => {
+    const g = await call<Omit<GiftView, 'rule' | 'amount' | 'state'> & { rule: RawRule; amount: string; state: string }>('GET', `/card/${token}`);
+    return { ...g, rule: rule(g.rule).rule, amount: BigInt(g.amount), openAt: g.openAt * 1000, state: g.state === 'Waiting' ? 'waiting' : g.state === 'Accepted' ? 'accepted' : 'taken-back' };
+  },
   remove: (id: number) => call<void>('DELETE', `/vaults/${id}/friend`),
   setEmail: (email: string) => call<void>('PUT', '/me/email', { email }),
   clearEmail: () => call<void>('DELETE', '/me/email'),

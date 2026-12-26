@@ -90,7 +90,7 @@ test('an idea becomes a vault with its plan, and earns a badge once', async ({ p
   await expect(page.locator('.ideas article')).toHaveCount(12);
   await noSideScroll(page);
   await page.locator('article', { hasText: '30-day challenge' }).getByRole('button', { name: 'Start this' }).click();
-  for (let i = 0; i < 5; i++) await page.locator('[data-do=next]').click();
+  for (let i = 0; i < 6; i++) await page.locator('[data-do=next]').click();
   await expect(page.locator('.check')).toContainText('$1 every day, growing by $1');
   const hold = page.locator('#shut-it');
   await hold.scrollIntoViewIfNeeded();
@@ -108,7 +108,7 @@ test('a plan from an idea survives leaving the page', async ({ page }) => {
   await page.goto('/#home');
   await page.reload();
   await page.locator('#nav-go').click();
-  for (let i = 0; i < 3; i++) await page.locator('[data-do=next]').click();
+  for (let i = 0; i < 4; i++) await page.locator('[data-do=next]').click();
   await expect(page.locator('.check')).toContainText('$1 every week, growing by $1');
   await expect(page.locator('.check')).toContainText('$1,378');
 });
