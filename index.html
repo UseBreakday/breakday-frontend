@@ -25,7 +25,7 @@
       <div class="act" data-act="1"><h2>Choose the day.</h2><p>Every mark around the light is a day. Pick the one you’re waiting for.</p></div>
       <div class="act" data-act="2"><h2>Feed the light.</h2><p>Add a little whenever you have it. The more you put away, the brighter it burns.</p></div>
       <div class="act" data-act="3"><h2>Then it shuts.</h2><p>We can’t open it. If you need it sooner, you ask, wait two days, and it’s yours.</p></div>
-      <div class="act" data-act="4"><h2>Bring one friend.</h2><span class="soon">Coming soon</span><p>If you ask to open it early, they hear straight away. They can talk to you. They can’t touch the money.</p><div class="msgs" aria-label="Example messages"><span>Ada asked to open her rent vault early.</span><span>Ada!! Call me before you do anything.</span></div></div>
+      <div class="act" data-act="4"><h2>Bring one friend.</h2><span class="soon later">Coming soon</span><p>If you ask to open it early, they hear straight away. They can talk to you. They can’t touch the money.</p><div class="msgs" aria-label="Example messages"><span>Ada asked to open her rent vault early.</span><span>Ada!! Call me before you do anything.</span></div></div>
       <div class="act" data-act="5"><h2>And the day comes.</h2><p>It opens, and everything you saved goes back to your wallet.</p></div>
     </div>
   </div>
@@ -41,7 +41,7 @@
     </div>
     <div class="wrap"><h2>If life happens.</h2><p class="lead">You’re never stuck. You just can’t do it on impulse.</p>
       <div class="tape" id="tape">
-        <ol><li><b>You ask</b><span>One tap. Nothing moves yet.</span></li><li><b>Your friend hears</b><span>They get a message and can call you. This part is coming soon.</span></li><li><b>Two days pass</b><span>Change your mind any time and it stays shut.</span></li><li><b>It opens</b><span>All of it goes to your wallet. We take no fee.</span></li></ol>
+        <ol><li><b>You ask</b><span>One tap. Nothing moves yet.</span></li><li><b>Your friend hears</b><span>They get a message and can call you.<span class="later"> This part is coming soon.</span></span></li><li><b>Two days pass</b><span>Change your mind any time and it stays shut.</span></li><li><b>It opens</b><span>All of it goes to your wallet. We take no fee.</span></li></ol>
         <div class="wire"><i></i></div>
       </div>
     </div>
@@ -57,6 +57,7 @@
 <section class="view app" id="v-vaults" hidden></section>
 <section class="view duo" id="v-vault" hidden><div class="stage" id="sky-vault"><div class="mid" id="vault-mid"></div><div class="low" id="vault-low"></div></div><div class="cards" id="vault-side"></div></section>
 <section class="view solo" id="v-new" hidden><div class="stage" id="sky-new"><div class="mid" id="new-mid"></div><div class="low" id="new-low"></div></div></section>
+<section class="view solo" id="v-friend" hidden><div class="stage" id="sky-friend"><div class="mid" id="friend-mid"></div><div class="low" id="friend-low"></div></div></section>
 </main>
 <dialog id="sheet"></dialog>
 <p class="toast" id="toast" role="status"></p>

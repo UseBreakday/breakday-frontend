@@ -80,3 +80,8 @@ dialog{border:0;border-radius:32px;padding:28px;width:min(420px,calc(100vw - 32p
 .wait{display:grid;justify-items:center;gap:14px;padding:22vh 0;text-align:center}.spin{width:44px;height:44px;border-radius:50%;background:conic-gradient(#ff9a3c,#f0436a,#8a4bff,#2f7bff,transparent 92%);-webkit-mask:radial-gradient(circle,transparent 15px,#000 16px);mask:radial-gradient(circle,transparent 15px,#000 16px);animation:turn 1.1s linear infinite}@keyframes turn{to{transform:rotate(1turn)}}
 dialog p+p{margin-top:12px}dialog small{color:var(--soft);display:block;margin-top:14px;font-size:14px}.empty{grid-column:span 2;background:var(--card);border-radius:36px;padding:clamp(28px,4vw,48px);display:grid;gap:14px;align-content:center;justify-items:start}.empty h2{font-size:clamp(30px,3.6vw,48px)}.empty p{color:var(--soft);max-width:32em}
 @media(max-width:600px){.empty{grid-column:auto}}
+.friends .later{display:none}.tape li span span{display:inline}
+.form{display:grid;gap:10px;margin-top:20px;text-align:left}.form label{display:grid;gap:6px;font-size:15px;color:var(--soft)}.form .type{margin:0;text-align:left;padding:0 18px}dialog [role=alert]{color:light-dark(#c42b1c,#ff8a80);font-size:15px;margin-top:12px}dialog [role=alert]:empty{display:none}
+.card .pill{margin-top:14px}.card .row{gap:8px}.notes{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:8px}.notes li{background:var(--field);border-radius:18px;padding:11px 16px;overflow-wrap:anywhere}.notes small{display:block;color:var(--soft);font-size:13px;margin-top:2px}
+.quiet{min-height:44px;color:#b9b9c0;font-size:15px;text-decoration:underline;text-underline-offset:4px}
+.solo .stage.tall{min-height:950px}@media(max-width:600px){.solo .stage.tall{min-height:1000px}}

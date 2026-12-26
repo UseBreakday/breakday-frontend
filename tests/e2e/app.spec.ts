@@ -120,7 +120,8 @@ test('a refused payment is explained and changes nothing', async ({ page }) => {
   await page.locator('[data-do=add]').click();
   await expect(page.locator('#toast')).toContainText('couldn’t reach Stellar');
   await expect(page.locator('#vault-mid b')).toHaveText('$25');
-  problems = problems.filter(p => !p.includes('down'));
+  // The backend isn't running in these tests, and the vault has to work without it.
+  problems = problems.filter(p => !p.includes('down') && !p.includes('Failed to load resource'));
 });
 
 test('a remembered wallet with no connection offers another try', async ({ page }) => {

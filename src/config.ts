@@ -8,6 +8,8 @@ export const config = {
   friendbotUrl: env.VITE_FRIENDBOT_URL || 'https://friendbot.stellar.org',
   contractId: env.VITE_CONTRACT_ID || 'CDNW44BQFC3Z2P3C4VS66YCPOQME3M32WVJF7ZFL3LKDFUNAJFGIBGAV',
   usdcId: env.VITE_USDC_CONTRACT_ID || 'CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA',
+  /** Where the backend is. Empty means there isn't one, and everything to do with friends stays off. */
+  apiUrl: (env.VITE_API_URL || '').replace(/\/$/, ''),
   usdcIssuer: env.VITE_USDC_ISSUER || 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5',
 };
 
