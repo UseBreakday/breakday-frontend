@@ -16,6 +16,8 @@ export interface Vault {
   /** Only the sample vaults have these for now. */
   friend?: string;
   log?: { amount: bigint; at: number }[];
+  /** The sample's own record of what else happened. */
+  asked?: { type: 'early_asked' | 'early_cancelled' | 'opened'; at: number }[];
 }
 
 export interface NewVault {

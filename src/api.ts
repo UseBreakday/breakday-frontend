@@ -1,4 +1,7 @@
 import { config } from './config';
+import type { Rates } from './currency';
+import type { Prefs } from './prefs';
+import type { Moment as Happened } from './stats';
 import { Shown } from './types';
 import type { Wallet } from './wallet';
 
@@ -13,8 +16,8 @@ export interface Visit {
   vault: { name: string; openAt: number; earlyAt: number | null; state: 'shut' | 'asked' | 'openable' | 'opened' };
 }
 
-/** Friends, reminders and history. Saving and opening never depend on any of this. */
-export const friendsOn = config.apiUrl !== '';
+/** History, settings, friends and reminders. Saving and opening never depend on any of this. */
+export const serviceOn = config.apiUrl !== '';
 
 export class SignedOut extends Shown {}
 
@@ -39,6 +42,14 @@ export const api = {
   me: () => call<Me>('GET', '/me'),
   friends: async () => new Map((await call<{ vaults: { id: number; friend: Friend | null }[] }>('GET', '/vaults')).vaults.flatMap(v => (v.friend ? [[v.id, v.friend] as const] : []))),
   history: async (id: number) => (await call<{ items: Moment[] }>('GET', `/vaults/${id}/history`)).items,
+  settings: async () => (await call<{ settings: Prefs | null }>('GET', '/me/settings')).settings,
+  saveSettings: (p: Prefs) => call<void>('PUT', '/me/settings', p),
+  features: () => call<{ emails: boolean }>('GET', '/features'),
+  rates: () => call<Rates>('GET', '/rates'),
+  async activity(): Promise<{ moments: Happened[]; partial: boolean }> {
+    const r = await call<{ items: (Moment & { vaultId: number })[]; complete: boolean; gap: boolean }>('GET', '/activity');
+    return { partial: r.gap || !r.complete, moments: r.items.map(m => ({ vaultId: m.vaultId, type: m.type, amount: m.amount === null ? null : BigInt(m.amount), at: m.at * 1000, txHash: m.txHash })) };
+  },
   notes: async (id: number) => (await call<{ messages: Note[] }>('GET', `/vaults/${id}/messages`)).messages,
   invite: (id: number, friend: { firstName: string; email: string; ownerName: string }) => call<void>('PUT', `/vaults/${id}/friend`, friend),
   remove: (id: number) => call<void>('DELETE', `/vaults/${id}/friend`),

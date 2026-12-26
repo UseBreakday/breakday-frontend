@@ -2,11 +2,14 @@ import { expect, test, type Page } from '@playwright/test';
 
 let problems: string[] = [];
 test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => { if (!localStorage.getItem('breakday-settings')) localStorage.setItem('breakday-settings', JSON.stringify({ toured: true })); });
   problems = [];
   page.on('pageerror', e => problems.push(e.message));
   page.on('console', m => { if (m.type() === 'error') problems.push(m.text()); });
   // These tests never touch the network. The live journey has its own test.
   await page.route(/^https?:\/\/(?!localhost)/, r => r.abort());
+  await page.route('**/api/v1/features', r => r.fulfill({ json: { emails: true } }));
+  await page.route('**/api/v1/rates', r => r.fulfill({ json: { perUsd: { USD: 1, NGN: 1500 }, sourceAt: Math.floor(Date.now() / 1000) - 3600 } }));
 });
 test.afterEach(() => expect(problems).toEqual([]));
 
@@ -31,9 +34,9 @@ test('anyone can look around the sample vaults', async ({ page }) => {
   await page.goto('/#vaults');
   await expect(page.locator('#chip')).toHaveText('Sample');
   await expect(page.locator('#v-vaults h1')).toHaveText('$1,510');
-  await expect(page.locator('#v-vaults a.v')).toHaveCount(5);
+  await expect(page.locator('#v-vaults .v')).toHaveCount(5);
   await noSideScroll(page);
-  await page.getByRole('link', { name: /Rent/ }).click();
+  await page.getByRole('link', { name: 'Rent' }).click();
   await expect(page.locator('#vault-mid b')).toHaveText('$540');
   await page.getByRole('button', { name: 'Add $5', exact: true }).click();
   await expect(page.locator('#vault-mid b')).toHaveText('$545');
@@ -89,6 +92,12 @@ test('starting a vault, with a name that tries to be code', async ({ page }) => 
   await next.click();
   await next.click();
   await page.getByRole('button', { name: '$25' }).click();
+  await expect(page.locator('#new-mid')).toHaveText('$25');
+  await page.getByLabel('Or type the amount in dollars').fill('abc');
+  await expect(next).toBeDisabled();
+  await page.getByLabel('Or type the amount in dollars').fill('12.50');
+  await next.click();
+  await expect(page.locator('.check')).toContainText('Goes in now$12.50');
   await noSideScroll(page);
   await holdDown(page, '#shut-it');
   await expect(page.locator('#vault-side h1')).toHaveText('<img src=x>');
@@ -96,10 +105,26 @@ test('starting a vault, with a name that tries to be code', async ({ page }) => 
   await expect(page.locator('#nav-wallet')).toHaveText('Connect');
 });
 
-test('saving for real starts by asking for a wallet', async ({ page }) => {
+test('a plan comes before the wallet, and survives leaving the page', async ({ page }) => {
   await page.goto('/');
   await page.locator('#nav-go').click();
-  await expect(page.locator('#sheet')).toContainText('Connect a wallet');
+  await expect(page.locator('#chip')).toHaveText('Testnet');
+  const next = page.locator('[data-do=next]');
+  await page.getByRole('button', { name: 'New laptop' }).click();
+  await next.click();
+  await page.getByLabel('Or type the amount in dollars').fill('1,234.56');
+  await expect(page.locator('#new-mid')).toHaveText('$1,234.56');
+  await next.click();
+  await page.getByRole('button', { name: '6 months' }).click();
+  await next.click();
+  await page.goto('/#home');
+  await page.reload();
+  await page.locator('#nav-go').click();
+  await expect(page.getByRole('heading', { level: 1, name: 'How much goes in first?' })).toBeVisible();
+  await next.click();
+  await expect(page.locator('.check')).toContainText('$1,234.56');
+  await expect(page.locator('#shut-it')).toHaveCount(0);
+  await page.locator('#new-low').getByRole('button', { name: 'Connect a wallet' }).click();
   await expect(page.locator('#sheet')).toContainText('Never use a wallet that holds real money');
   await page.getByRole('button', { name: 'Just look around' }).click();
   await expect(page.locator('#v-vaults h1')).toBeVisible();

@@ -7,11 +7,14 @@ type Reply = { status?: number; json?: unknown } | undefined;
 
 /** A stand-in for the backend. Anything a test doesn't expect is a 404, which fails it. */
 async function service(page: Page, reply: (path: string) => Reply) {
+  const usual: Record<string, Reply> = { 'GET /me/settings': { json: { settings: null } }, 'PUT /me/settings': {}, 'GET /activity': { json: { items: [], complete: true, gap: false } } };
   await page.route(/^https?:\/\/(?!localhost)/, r => r.abort());
   await page.route('**/api/v1/**', r => {
     const path = `${r.request().method()} ${new URL(r.request().url()).pathname.replace('/api/v1', '')}`;
-    calls.push({ path, body: r.request().postDataJSON() });
-    const a = reply(path);
+    if (path === 'GET /rates') return r.fulfill(refuse(503, 'None'));
+    if (path === 'GET /features') return r.fulfill({ json: { emails: true } });
+    if (path !== 'PUT /me/settings') calls.push({ path, body: r.request().postDataJSON() });
+    const a = reply(path) ?? usual[path];
     return a ? r.fulfill(a.json === undefined ? { status: 204 } : { status: a.status ?? 200, json: a.json }) : r.fulfill(refuse(404, 'Not in this test'));
   });
 }
@@ -23,7 +26,7 @@ async function realVault(page: Page) {
       vaults: [{ id: 0, kind: 'rent', name: 'Rent', target: 9000000000n, saved: 250000000n, createdAt: Date.now() - day, openAt: Date.now() + 60 * day, earlyAt: null, closed: false }] });
   }, ME);
 }
-test.beforeEach(({ page }) => { problems = []; calls = []; page.on('pageerror', e => problems.push(e.message)); });
+test.beforeEach(async ({ page }) => { await page.addInitScript(() => localStorage.setItem('breakday-settings', JSON.stringify({ toured: true }))); problems = []; calls = []; page.on('pageerror', e => problems.push(e.message)); });
 test.afterEach(() => expect(problems).toEqual([]));
 
 test('someone signed in invites a friend, then removes them', async ({ page }) => {
@@ -70,7 +73,7 @@ test('reminders and erasing, one dialog after another', async ({ page }) => {
   expect(calls.some(c => c.path === 'DELETE /me')).toBe(false);
   await page.getByRole('button', { name: 'Erase it', exact: true }).click();
   await expect(page.locator('#toast')).toContainText('Erased');
-  expect(calls.at(-1)!.path).toBe('DELETE /me');
+  expect(calls.some(c => c.path === 'DELETE /me')).toBe(true);
 });
 
 test('another wallet’s session is never shown', async ({ page }) => {
