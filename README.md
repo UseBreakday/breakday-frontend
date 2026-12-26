@@ -13,7 +13,10 @@ The web app for Breakday. Put USDC in a vault, choose a day, and it stays shut u
 
 ## What you can do
 
-- Look around with sample vaults, no wallet needed
+- Look around with sample vaults, or plan your own, with no wallet needed
+- See how your savings grow, whether you're on track, and which days you save
+- See amounts in naira, cedi, shilling, rand and others beside dollars
+- Save your history as CSV or PDF
 - Connect [Varial](https://varialwallet.com) (once called Freighter) or [Albedo](https://albedo.link)
 - Get free test money in one step
 - Start a vault by turning the ring to pick a day
@@ -42,6 +45,9 @@ It connects to Testnet without any setup. To change where it connects, copy `.en
 | File | What it does |
 |---|---|
 | `src/app.ts` | The screens and what happens when you press things |
+| `src/screens.ts`, `src/charts.ts` | The dashboard, insights, notices and profile |
+| `src/stats.ts` | Streaks, pace, projections and every other sum |
+| `src/prefs.ts`, `src/currency.ts`, `src/export.ts` | Settings, local amounts, and saving history |
 | `src/home.ts` | The first page and its scroll film |
 | `src/eclipse.js`, `src/light.ts` | The eclipse, drawn by one WebGL shader |
 | `src/chain.ts` | Everything that talks to Stellar |
@@ -62,7 +68,7 @@ There is no framework. The Stellar code loads only when a wallet is involved, so
 
 ## Connect the backend
 
-Friends stay marked "coming soon" until `VITE_API_URL` is set.
+Charts, history and settings that follow people need the backend, through `VITE_API_URL`. Friends and reminders also need its emails, and stay marked "coming soon" until the backend says emails are on.
 
 - **On your computer:** run the backend on port 8080, and start this with `VITE_API_URL=/api npm run dev`.
 - **Online:** set `VITE_API_URL=/api`, and add this to `vercel.json` with your backend's address:
@@ -92,6 +98,10 @@ It's a static site. `npm run build` writes it to `dist/`. `vercel.json` holds th
 - [breakday-contract](https://github.com/UseBreakday/breakday-contract): the lock
 - [breakday-backend](https://github.com/UseBreakday/breakday-backend): messages to friends, and history
 - [breakday-deploy](https://github.com/UseBreakday/breakday-deploy): setup and end-to-end tests
+
+## What's next
+
+See [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
 
 ## Contributing
 

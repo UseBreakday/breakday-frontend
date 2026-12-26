@@ -12,7 +12,7 @@
 <header class="bar" id="bar">
   <a class="logo" href="#home"><svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#2178ff"/><stop offset=".5" stop-color="#e23a94"/><stop offset="1" stop-color="#ffa13d"/></linearGradient><linearGradient id="cg" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffe0a3"/><stop offset="1" stop-color="#ffab3d"/></linearGradient><clipPath id="slot"><path d="M0 0h32v21.1H0z"/></clipPath></defs><circle cx="16" cy="16" r="16" fill="url(#lg)"/><circle cx="16" cy="16" r="13.8" fill="#000"/><g clip-path="url(#slot)"><g class="coin"><circle cx="16" cy="14.4" r="8.3" fill="url(#cg)"/><path d="M18.9 11.9c-.5-1.1-1.6-1.6-2.9-1.6-1.700 0-3 .8-3 2.1 0 2.900 6.100 1.300 6.100 4.200 0 1.300-1.400 2.100-3.100 2.100-1.500 0-2.700-.6-3.100-1.800M16 8.700v1.600m0 8.400v1.600" fill="none" stroke="#1a0d00" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g></g><path d="M7.8 23.1h16.4" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>Breakday</a>
   <span class="chip" id="chip">Testnet</span>
-  <nav><a id="nav-how" href="#plan">Plan it</a><a id="nav-vaults" href="#vaults">Your vaults</a><a class="pill" id="nav-go" href="#new">Start saving</a><button class="pill" id="nav-wallet" type="button"></button></nav>
+  <nav aria-label="Main"><a id="nav-how" href="#plan">Plan it</a><a id="nav-vaults" href="#vaults">Your vaults</a><a id="nav-insights" href="#insights">Insights</a><a id="nav-bell" class="bell" href="#notices" aria-label="Notices"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 2h-15zM10 21h4"/></svg><i hidden></i></a><a id="nav-me" href="#profile" aria-label="Your profile"></a><a class="pill" id="nav-go" href="#new">Start saving</a><button class="pill" id="nav-wallet" type="button"></button></nav>
 </header>
 
 <main>
@@ -21,7 +21,7 @@
     <div class="sky" id="sky-home">
       <canvas id="main-sky" aria-hidden="true"></canvas>
       <div class="core" id="core" aria-hidden="true"><b></b><span></span></div>
-      <div class="act hero" data-act="0"><h1>Locked until<br>the day.</h1><p>Put digital dollars away for rent, school fees or December. They stay shut until the date you choose.</p><a class="pill white big" href="#new">Start saving</a></div>
+      <div class="act hero" data-act="0"><h1>Locked until<br>the day.</h1><p>Put digital dollars away for rent, school fees or December. They stay shut until the date you choose.</p><div class="row"><a class="pill white big" href="#new">Start saving</a><a class="pill glass big" href="#vaults" data-demo>Try demo</a></div></div>
       <div class="act" data-act="1"><h2>Choose the day.</h2><p>Every mark around the light is a day. Pick the one you’re waiting for.</p></div>
       <div class="act" data-act="2"><h2>Feed the light.</h2><p>Add a little whenever you have it. The more you put away, the brighter it burns.</p></div>
       <div class="act" data-act="3"><h2>Then it shuts.</h2><p>We can’t open it. If you need it sooner, you ask, wait two days, and it’s yours.</p></div>
@@ -55,10 +55,20 @@
 </section>
 
 <section class="view app" id="v-vaults" hidden></section>
+<section class="view app" id="v-insights" hidden></section>
+<section class="view app narrow" id="v-notices" hidden></section>
+<section class="view app" id="v-profile" hidden></section>
 <section class="view duo" id="v-vault" hidden><div class="stage" id="sky-vault"><div class="mid" id="vault-mid"></div><div class="low" id="vault-low"></div></div><div class="cards" id="vault-side"></div></section>
 <section class="view solo" id="v-new" hidden><div class="stage" id="sky-new"><div class="mid" id="new-mid"></div><div class="low" id="new-low"></div></div></section>
 <section class="view solo" id="v-friend" hidden><div class="stage" id="sky-friend"><div class="mid" id="friend-mid"></div><div class="low" id="friend-low"></div></div></section>
 </main>
+<nav class="tabs" id="tabs" aria-label="Go to" hidden>
+  <a href="#vaults" data-tab="vaults"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="12" r="3.500"/></svg>Vaults</a>
+  <a href="#insights" data-tab="insights"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-6M12 20V5M19 20v-9"/></svg>Insights</a>
+  <button type="button" data-act="quick" aria-label="Add money"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.500v13M5.500 12h13"/></svg></button>
+  <a href="#notices" data-tab="notices" class="bell"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 2h-15zM10 21h4"/></svg><i hidden></i>Notices</a>
+  <a href="#profile" data-tab="profile"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.500" r="4"/><path d="M4.500 20.500c.8-4 3.700-6 7.500-6s6.700 2 7.500 6"/></svg>Profile</a>
+</nav>
 <dialog id="sheet"></dialog>
 <p class="toast" id="toast" role="status"></p>
 <noscript>Breakday needs JavaScript to run.</noscript>
