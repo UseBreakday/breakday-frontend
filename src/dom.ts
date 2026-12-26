@@ -45,7 +45,8 @@ export function hold(button: HTMLElement, move: (p: number) => void, done: () =>
   let p = 0, down = false, last = 0, running = false, over = false;
   const tick = (t: number) => {
     if (over || !button.isConnected) return;
-    const dt = Math.min(0.05, (t - last) / 1000);
+    // Real time, so a slow phone doesn't make people hold for longer. The cap ignores long pauses.
+    const dt = clamp((t - last) / 1000, 0, 0.3);
     last = t;
     p = clamp(p + (down ? dt / 1.5 : -dt * 1.8));
     button.style.setProperty('--p', String(p));
