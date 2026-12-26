@@ -4,7 +4,7 @@ import {
 } from '@stellar/stellar-sdk';
 import { config } from './config';
 import { UNIT } from './money';
-import { KIND_ORDER, Shown, type NewVault, type Store, type Vault, type WalletState } from './types';
+import { KIND_ORDER, SECOND, Shown, type Gift, type NewGift, type NewVault, type Rule, type Store, type Vault, type WalletState } from './types';
 
 const PAGE = 20;
 const TEST_USDC = 50n;
@@ -23,7 +23,15 @@ const SAYS: Record<number, string> = {
   9: 'You haven’t asked to open this one early.',
   // USDC's own contract also answers with 10 when a balance is too low, which is by far the likelier cause.
   10: 'There isn’t enough USDC in your wallet for that.',
+  12: 'This vault’s rule doesn’t allow that.',
   13: 'Your wallet isn’t set up for USDC yet.',
+  14: 'You’ve already used this vault’s emergency share.',
+  15: 'That’s more than you can take now.',
+  16: 'This vault isn’t taking money from other people right now.',
+  17: 'The smallest amount is $1.',
+  18: 'We couldn’t find that gift.',
+  19: 'This gift has already been accepted or taken back.',
+  20: 'This gift is for another wallet.',
 };
 
 export function explain(raw: string): string {
@@ -37,19 +45,46 @@ const sameBytes = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.e
 
 export interface Signer { address: string; sign(xdr: string): Promise<string> }
 
-export function toVault(raw: Record<string, unknown>): Vault {
+const TAGS: Record<Rule, string> = { flexible: 'Flexible', wait: 'Wait', emergency: 'Emergency', strict: 'Strict' };
+function toRule(raw: unknown): Pick<Vault, 'rule' | 'percent'> {
+  const [tag, percent] = Array.isArray(raw) ? raw as unknown[] : [], rule = (Object.keys(TAGS) as Rule[]).find(r => TAGS[r] === tag);
+  if (!rule) throw new Error('Unknown rule');
+  return { rule, percent: Number(percent ?? 0) };
+}
+const u32 = (n: number) => nativeToScVal(n, { type: 'u32' }), i128 = (n: bigint) => nativeToScVal(n, { type: 'i128' }), who = (address: string) => new Address(address).toScVal();
+/** Written the way the second contract reads it: fields in alphabetical order, and the rule as a list. */
+function planOf(p: Pick<NewVault, 'kind' | 'name' | 'target' | 'openAt' | 'rule'> & { percent?: number }): xdr.ScVal {
+  const rule = nativeToScVal([nativeToScVal(TAGS[p.rule], { type: 'symbol' }), ...(p.rule === 'emergency' ? [u32(p.percent ?? 25)] : [])]);
+  return nativeToScVal({ kind: u32(KIND_ORDER.indexOf(p.kind)), name: nativeToScVal(p.name, { type: 'string' }), open_at: nativeToScVal(BigInt(Math.floor(p.openAt / 1000)), { type: 'u64' }), rule, target: i128(p.target) },
+    { type: { kind: ['symbol', null], name: ['symbol', null], open_at: ['symbol', null], rule: ['symbol', null], target: ['symbol', null] } });
+}
+export function toGift(raw: Record<string, unknown>): Gift {
+  const plan = raw.plan as Record<string, unknown>, state = String((raw.state as unknown[])[0]);
+  return {
+    id: Number(raw.id), recipient: String(raw.recipient), name: String(plan.name), kind: KIND_ORDER[Number(plan.kind)] ?? 'other', amount: BigInt(raw.amount as bigint),
+    openAt: Number(plan.open_at) * 1000, rule: toRule(plan.rule).rule, createdAt: Number(raw.created_at) * 1000, state: state === 'Waiting' ? 'waiting' : state === 'Accepted' ? 'accepted' : 'taken-back',
+  };
+}
+
+/** `second` says which contract it came from. The first one has only one rule. */
+export function toVault(raw: Record<string, unknown>, second = false): Vault {
+  const plan = (second ? raw.plan : raw) as Record<string, unknown>;
   const closed = Boolean(raw.closed);
   const early = raw.early_at === undefined || raw.early_at === null ? null : Number(raw.early_at) * 1000;
   return {
-    id: Number(raw.id),
-    kind: KIND_ORDER[Number(raw.kind)] ?? 'other',
-    name: String(raw.name),
-    target: BigInt(raw.target as bigint),
+    id: Number(raw.id) + (second ? SECOND : 0),
+    kind: KIND_ORDER[Number(plan.kind)] ?? 'other',
+    name: String(plan.name),
+    target: BigInt(plan.target as bigint),
     saved: BigInt((closed ? raw.total_saved : raw.balance) as bigint),
     createdAt: Number(raw.created_at) * 1000,
-    openAt: Number(raw.open_at) * 1000,
+    openAt: Number(plan.open_at) * 1000,
     earlyAt: early,
     closed,
+    ...(second ? toRule(plan.rule) : { rule: 'wait' as const, percent: 0 }),
+    shareUsed: Boolean(raw.share_used),
+    accepting: Boolean(raw.accepting),
+    giver: raw.giver ? String(raw.giver) : null,
   };
 }
 
@@ -59,6 +94,7 @@ export class ChainStore implements Store {
   wallet = 0n;
   state: WalletState = 'ready';
   vaults: Vault[] = [];
+  gifts: Gift[] = [];
   private readonly server = new rpc.Server(config.rpcUrl);
   private readonly me: xdr.ScVal;
 
@@ -94,14 +130,14 @@ export class ChainStore implements Store {
 
   /** Stellar's id for the last thing that was confirmed. */
   private last = '';
-  private async call<T>(method: string, ...args: xdr.ScVal[]): Promise<T> {
+  private async call<T>(id: string, method: string, ...args: xdr.ScVal[]): Promise<T> {
     const source = await this.server.getAccount(this.address);
-    const tx = this.builder(source).addOperation(new Contract(config.contractId).call(method, this.me, ...args)).setTimeout(60).build();
+    const tx = this.builder(source).addOperation(new Contract(id).call(method, this.me, ...args)).setTimeout(60).build();
     const sim = await this.server.simulateTransaction(tx);
     if (rpc.Api.isSimulationError(sim)) throw new Shown(explain(sim.error));
     if (rpc.Api.isSimulationRestore(sim)) await this.restore(source, sim);
     const ready = rpc.Api.isSimulationRestore(sim) ? await this.server.prepareTransaction(
-      this.builder(await this.server.getAccount(this.address)).addOperation(new Contract(config.contractId).call(method, this.me, ...args)).setTimeout(60).build(),
+      this.builder(await this.server.getAccount(this.address)).addOperation(new Contract(id).call(method, this.me, ...args)).setTimeout(60).build(),
     ) : rpc.assembleTransaction(tx, sim).build();
     const done = await this.send(ready);
     this.last = done.txHash;
@@ -117,15 +153,16 @@ export class ChainStore implements Store {
   }
 
   async refresh() {
-    const [vaults] = await Promise.all([this.readVaults(), this.readWallet()]);
-    this.vaults = vaults;
+    const [first, second, gifts] = await Promise.all([this.pages(config.contractId, 'count', 'list'), this.pages(config.vaultsId, 'count', 'list'), this.pages(config.vaultsId, 'count_gifts', 'list_gifts'), this.readWallet()]);
+    this.vaults = [...first.map(v => toVault(v)), ...second.map(v => toVault(v, true))];
+    this.gifts = gifts.map(toGift).toReversed();
   }
 
-  private async readVaults() {
-    const total = Number(await this.read<number>(config.contractId, 'count', this.me));
+  private async pages(contract: string, count: string, list: string) {
+    const total = Number(await this.read<number>(contract, count, this.me));
     const pages = await Promise.all(Array.from({ length: Math.ceil(total / PAGE) }, (_, i) =>
-      this.read<Record<string, unknown>[]>(config.contractId, 'list', this.me, nativeToScVal(i * PAGE, { type: 'u32' }), nativeToScVal(PAGE, { type: 'u32' }))));
-    return pages.flat().map(toVault);
+      this.read<Record<string, unknown>[]>(contract, list, this.me, u32(i * PAGE), u32(PAGE))));
+    return pages.flat();
   }
 
   private async readWallet() {
@@ -140,24 +177,46 @@ export class ChainStore implements Store {
     this.state = 'ready';
   }
 
-  async create(v: NewVault) {
-    const id = await this.call<number>('create', nativeToScVal(v.name, { type: 'string' }), nativeToScVal(KIND_ORDER.indexOf(v.kind), { type: 'u32' }),
-      nativeToScVal(v.target, { type: 'i128' }), nativeToScVal(BigInt(Math.floor(v.openAt / 1000)), { type: 'u64' }), nativeToScVal(v.first, { type: 'i128' }));
+  /** Which contract a vault is in, and its number there. */
+  private at(id: number): [string, xdr.ScVal] { return id >= SECOND ? [config.vaultsId, u32(id - SECOND)] : [config.contractId, u32(id)]; }
+  private async change<T>(id: number, method: string, ...args: xdr.ScVal[]): Promise<T> {
+    const [contract, n] = this.at(id), value = await this.call<T>(contract, method, n, ...args);
     await this.refresh();
-    return Number(id);
+    return value;
   }
-  async deposit(id: number, amount: bigint) {
-    await this.call('deposit', nativeToScVal(id, { type: 'u32' }), nativeToScVal(amount, { type: 'i128' }));
+  async create(v: NewVault) {
+    const id = await this.call<number>(config.vaultsId, 'create', planOf(v), i128(v.first));
+    await this.refresh();
+    return Number(id) + SECOND;
+  }
+  async deposit(id: number, amount: bigint) { await this.change(id, 'deposit', i128(amount)); return this.last; }
+  async askEarly(id: number) { await this.change(id, 'ask_early'); }
+  async cancelEarly(id: number) { await this.change(id, 'cancel_early'); }
+  async open(id: number) { return BigInt(await this.change<bigint>(id, 'open')); }
+  async take(id: number, amount: bigint) { await this.change(id, 'take', i128(amount)); }
+  async setAccepting(id: number, on: boolean) { await this.change(id, 'set_accepting', nativeToScVal(on)); }
+  async contribute(owner: string, id: number, amount: bigint) {
+    await this.call(config.vaultsId, 'contribute', who(owner), u32(id - SECOND), i128(amount));
     const tx = this.last;
     await this.refresh();
     return tx;
   }
-  async askEarly(id: number) { await this.call('ask_early', nativeToScVal(id, { type: 'u32' })); await this.refresh(); }
-  async cancelEarly(id: number) { await this.call('cancel_early', nativeToScVal(id, { type: 'u32' })); await this.refresh(); }
-  async open(id: number) {
-    const amount = await this.call<bigint>('open', nativeToScVal(id, { type: 'u32' }));
+  async give(g: NewGift) {
+    const id = await this.call<number>(config.vaultsId, 'give', who(g.recipient), planOf({ ...g, target: g.amount }), i128(g.amount));
     await this.refresh();
-    return BigInt(amount);
+    return Number(id);
+  }
+  async accept(giver: string, gift: number) {
+    const id = await this.call<number>(config.vaultsId, 'accept', who(giver), u32(gift));
+    await this.refresh();
+    return Number(id) + SECOND;
+  }
+  async takeBack(gift: number) { await this.call(config.vaultsId, 'take_back', u32(gift)); await this.refresh(); }
+  async canHold(address: string) {
+    const res = await fetch(`${config.horizonUrl}/accounts/${address}`);
+    if (res.status === 404 || res.status === 400) return false;
+    if (!res.ok) throw new Error('Could not read that wallet.');
+    return ((await res.json()) as { balances: { asset_code?: string; asset_issuer?: string }[] }).balances.some(b => b.asset_code === 'USDC' && b.asset_issuer === config.usdcIssuer);
   }
 
   /** Testnet only: free test XLM, then a swap of some of it for test USDC. */

@@ -8,7 +8,7 @@ import type { Vault } from '../src/types';
 
 const at = (y: number, m: number, d: number, h = 12) => new Date(y, m - 1, d, h).getTime(), now = at(2026, 12, 26);
 const put = (when: number, dollars: number, vaultId = 0): Moment => ({ vaultId, type: 'deposited', amount: units(dollars), at: when, txHash: 'ab' });
-const vault = (more: Partial<Vault>): Vault => ({ id: 0, kind: 'rent', name: 'Rent', target: units(100), saved: 0n, createdAt: at(2026, 9, 17), openAt: at(2026, 12, 26), earlyAt: null, closed: false, ...more });
+const vault = (more: Partial<Vault>): Vault => ({ id: 0, kind: 'rent', name: 'Rent', target: units(100), saved: 0n, createdAt: at(2026, 9, 17), openAt: at(2026, 12, 26), earlyAt: null, closed: false, rule: 'wait', percent: 0, shareUsed: false, accepting: false, giver: null, ...more });
 
 test('weeks in a row, with this week still open', () => {
   expect(weekStreak([], now)).toBe(0);

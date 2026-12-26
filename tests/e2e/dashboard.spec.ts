@@ -142,7 +142,7 @@ test('real history needs a sign-in, and then fills the dashboard from the servic
   });
   const open = () => page.evaluate(address => {
     const day = 864e5;
-    (window as unknown as { useStore(s: unknown): void }).useStore({ sample: false, address, state: 'ready', wallet: 500000000n, refresh: async () => {}, vaults: [{ id: 0, kind: 'rent', name: 'Rent', target: 9000000000n, saved: 250000000n, createdAt: Date.now() - 9 * day, openAt: Date.now() + 60 * day, earlyAt: null, closed: false }] });
+    (window as unknown as { useStore(s: unknown): void }).useStore({ sample: false, address, state: 'ready', wallet: 500000000n, gifts: [], refresh: async () => {}, vaults: [{ id: 0, kind: 'rent', name: 'Rent', target: 9000000000n, saved: 250000000n, createdAt: Date.now() - 9 * day, openAt: Date.now() + 60 * day, earlyAt: null, closed: false, rule: 'wait', percent: 0, shareUsed: false, accepting: false, giver: null }] });
   }, ME);
   await page.goto('/#vaults');
   await open();

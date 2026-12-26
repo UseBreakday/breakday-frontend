@@ -19,7 +19,7 @@ test('a full journey on Testnet', { timeout: 240_000 }, async () => {
   expect(store).toMatchObject({ state: 'ready', wallet: units(50) });
 
   const openAt = Date.now() + 55_000;
-  const id = await store.create({ kind: 'december', name: 'December 🎄', target: units(40), openAt, first: units(10) });
+  const id = await store.create({ kind: 'december', name: 'December 🎄', target: units(40), openAt, first: units(10), rule: 'wait', percent: 0 });
   expect(store.vaults).toHaveLength(1);
   expect(store.vaults[0]).toMatchObject({ id, kind: 'december', name: 'December 🎄', saved: units(10), closed: false });
   await store.deposit(id, units(2.5));

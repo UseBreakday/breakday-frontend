@@ -2,7 +2,7 @@
 
 The plan for growing Breakday, and where it stands. Keep the checklist up to date, so anyone can carry on from here.
 
-Last updated: 26 December 2026. **Phases 1 and 2 are online. Phase 3 is online too, except what needs a new contract.**
+Last updated: 26 December 2026. **Phases 1, 2 and 3 are online. The second contract and its screens (kinds of lock, contributions, gifts) are online too, all on Testnet.**
 
 ## What was there before
 
@@ -21,7 +21,7 @@ Last updated: 26 December 2026. **Phases 1 and 2 are online. Phase 3 is online t
 | breakday-backend | Fastify and Postgres. Reads the contract's events, sends emails, keeps preferences. Has no key that can move money |
 | breakday-deploy | Render setup, and the whole-journey test |
 
-New in the website: `prefs.ts` (settings), `currency.ts` (local amounts), `stats.ts` (all the savings maths, tested), `charts.ts`, `screens.ts` (dashboard, insights, notices, profile), `export.ts` (CSV and PDF), `together.ts` (groups and sharing links), `wrapped.ts` (the year in cards).
+New in the website: `prefs.ts` (settings), `currency.ts` (local amounts), `stats.ts` (all the savings maths, tested), `charts.ts`, `screens.ts` (dashboard, insights, notices, profile), `export.ts` (CSV and PDF), `together.ts` (groups and sharing links), `wrapped.ts` (the year in cards), `rules.ts` (kinds of lock), `gifts.ts` (adding to a vault, and gifts).
 
 **Rules that hold for every feature:** money is `bigint`, never a decimal. Only the contract decides what opens. A number on screen comes from confirmed deposits. The app works when the backend is down. Nothing is sent to anyone who hasn't agreed.
 
@@ -50,11 +50,13 @@ New in the website: `prefs.ts` (settings), `currency.ts` (local amounts), `stats
 - [x] Friends: links for WhatsApp, with a QR code. The owner chooses whether progress and the amount are shared, both off at first. A friend with a link can ask for emails
 - [x] Groups of up to 20, where everyone keeps their own vault: goal, day, colour, link, cheers, milestones, private amounts
 - [ ] Cheers and group milestones in Notices
-- [ ] Shared and gift vaults (needs the new contract)
+- [x] Letting others add money: off until the owner turns it on, a link with a QR code, names and messages that only show with a confirmed payment.
+- [x] Gifts: a card for seven occasions, accepted by one wallet only, taken back until then.
+- [ ] Vaults that several people own. Left out on purpose: pooled money needs its own security and product review, and groups already cover it
 - [x] Breakday Wrapped: the year in cards, hiding amounts, and a picture to share that is made on the device
 
 ### Phase 4: further
-- [ ] Vault types (needs the new contract)
+- [x] Kinds of lock: two-day wait, emergency share, flexible, strict (a year at most, and it needs a clear yes).
 - [ ] Sign in with Google, Apple or email (needs a provider and a security review)
 - [ ] Installable app, offline viewing, push
 - [ ] Trust pages. The privacy policy and terms need a lawyer to read them
@@ -65,19 +67,14 @@ New in the website: `prefs.ts` (settings), `currency.ts` (local amounts), `stats
 - [x] `002_settings_and_rates.sql`: sealed preferences, exchange rates
 - [x] `003_plans_and_skips.sql`: saving plans, and what a deposit was instead of
 - [x] `004_links_and_groups.sql`: friend links and sharing choices, groups, members, cheers and milestones
+- [x] `005_gifts.sql`: who paid, links for adding to a vault, messages, gift cards
 - [ ] Push subscriptions
 
 ## Contract changes
 
-The live contract can't be changed, so these need a **second contract** beside it. Old vaults stay in the old one.
+The first contract can't be changed, so a **second contract** stands beside it (`contracts/vaults` in breakday-contract). New vaults start there, and old ones stay in the first.
 
-| Feature | Why the current contract can't do it |
-|---|---|
-| Strict vault | Every vault can be asked open early |
-| Flexible vault | There is no way to take money out at once |
-| Emergency vault | It only pays out everything at once |
-| Contributions from other people | Only the owner can put money in |
-| Gift vaults | A vault always belongs to whoever created it |
+Each contract counts its vaults up from 0. Outside the contracts, a vault in the second one is known by its id plus 1,000,000,000 (`SECOND` in both the website and the backend), so one number always means one vault.
 
 The accountability vault needs no change: it is today's vault with a friend. These rules must never be only in the website, because anyone could go around it.
 
@@ -97,7 +94,6 @@ Stellar tokens do have an allowance: a person can approve a program to take up t
 
 ## What depends on what
 
-- Shared vaults, gift vaults and vault types all wait for the second contract
 - Push and offline viewing both wait for the service worker
 - Wrapped uses badges and "I didn't spend it", which are ready
 

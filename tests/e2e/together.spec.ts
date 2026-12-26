@@ -16,7 +16,7 @@ async function service(page: Page, reply: (path: string) => Reply) {
 }
 const real = (page: Page) => page.evaluate(address => {
   const d = 864e5;
-  (window as unknown as { useStore(s: unknown): void }).useStore({ sample: false, address, state: 'ready', wallet: 500000000n, refresh: async () => {}, vaults: [{ id: 0, kind: 'rent', name: 'Rent', target: 9000000000n, saved: 250000000n, createdAt: Date.now() - d, openAt: Date.now() + 60 * d, earlyAt: null, closed: false }] });
+  (window as unknown as { useStore(s: unknown): void }).useStore({ sample: false, address, state: 'ready', wallet: 500000000n, gifts: [], refresh: async () => {}, vaults: [{ id: 0, kind: 'rent', name: 'Rent', target: 9000000000n, saved: 250000000n, createdAt: Date.now() - d, openAt: Date.now() + 60 * d, earlyAt: null, closed: false, rule: 'wait', percent: 0, shareUsed: false, accepting: false, giver: null }] });
 }, ME);
 const fits = (page: Page) => expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 const body = (path: string) => calls.findLast(c => c.path === path)?.body;
