@@ -15,7 +15,12 @@ The web app for Breakday. Put USDC in a vault, choose a day, and it stays shut u
 - Start a vault by turning the ring to pick a day
 - Add money, ask to open early, change your mind, and open it on the day
 
-Choosing a friend works in the sample only. It needs the [backend](https://github.com/UseBreakday/breakday-backend), which is still being built.
+With the [backend](https://github.com/UseBreakday/breakday-backend) connected, you can also:
+
+- Choose one friend, who hears if you ask to open early and can write to you
+- Get an email before a vault opens
+- See everything that happened to a vault
+- Erase all of it
 
 ## Run it
 
@@ -37,6 +42,7 @@ It connects to Testnet without any setup. To change where it connects, copy `.en
 | `src/eclipse.js`, `src/light.ts` | The eclipse, drawn by one WebGL shader |
 | `src/chain.ts` | Everything that talks to Stellar |
 | `src/wallet.ts` | Connecting a wallet and asking it to sign |
+| `src/api.ts`, `src/signin.ts` | Friends, reminders and history, and checking a sign-in before the wallet sees it |
 | `src/sample.ts` | The sample vaults |
 | `src/money.ts`, `src/dates.ts` | Exact amounts, and calendar days |
 
@@ -45,9 +51,23 @@ There is no framework. The Stellar code loads only when a wallet is involved, so
 ### Rules the code keeps
 
 - **It never sees a secret key.** The wallet signs, and the app stops if the signed request isn't the one it sent.
-- **It doesn't need our server.** Saving and opening go straight to the contract.
+- **It doesn't need our server.** Saving and opening go straight to the contract, even when the backend is down.
+- **It checks sign-in requests.** Anything Stellar could carry out as a payment is refused before the wallet sees it.
 - **Amounts are whole numbers** of USDC's smallest unit, and are never rounded up on screen.
 - **It never guesses.** If the network doesn't confirm a payment, the app says so and doesn't try again by itself.
+
+## Connect the backend
+
+Friends stay marked "coming soon" until `VITE_API_URL` is set.
+
+- **On your computer:** run the backend on port 8080, and start this with `VITE_API_URL=/api npm run dev`.
+- **Online:** set `VITE_API_URL=/api`, and add this to `vercel.json` with your backend's address:
+
+  ```json
+  "rewrites": [{ "source": "/api/:path*", "destination": "https://your-backend.example/:path*" }]
+  ```
+
+Going through the app's own address matters. Some browsers block sign-in cookies from any other one. Set the backend's `WEB_URL` to this app's address.
 
 ## Tests
 

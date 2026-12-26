@@ -1,0 +1,147 @@
+import { expect, test, type Page } from '@playwright/test';
+
+const ME = 'GCF3W2OBMTWJ5GRVD4FXP2CQIVEIZLZR2JZSUFTBTMQBWSN3GPKAUVPN', TOKEN = 'a'.repeat(32), DAY = 86_400, now = () => Math.floor(Date.now() / 1000);
+let problems: string[] = [], calls: { path: string; body: unknown }[] = [];
+const refuse = (status: number, message: string) => ({ status, json: { error: { code: 'x', message } } });
+type Reply = { status?: number; json?: unknown } | undefined;
+
+/** A stand-in for the backend. Anything a test doesn't expect is a 404, which fails it. */
+async function service(page: Page, reply: (path: string) => Reply) {
+  await page.route(/^https?:\/\/(?!localhost)/, r => r.abort());
+  await page.route('**/api/v1/**', r => {
+    const path = `${r.request().method()} ${new URL(r.request().url()).pathname.replace('/api/v1', '')}`;
+    calls.push({ path, body: r.request().postDataJSON() });
+    const a = reply(path);
+    return a ? r.fulfill(a.json === undefined ? { status: 204 } : { status: a.status ?? 200, json: a.json }) : r.fulfill(refuse(404, 'Not in this test'));
+  });
+}
+async function realVault(page: Page) {
+  await page.goto('/#vault-0');
+  await page.evaluate(address => {
+    const day = 864e5;
+    (window as unknown as { useStore(s: unknown): void }).useStore({ sample: false, address, state: 'ready', wallet: 500000000n, refresh: async () => {},
+      vaults: [{ id: 0, kind: 'rent', name: 'Rent', target: 9000000000n, saved: 250000000n, createdAt: Date.now() - day, openAt: Date.now() + 60 * day, earlyAt: null, closed: false }] });
+  }, ME);
+}
+test.beforeEach(({ page }) => { problems = []; calls = []; page.on('pageerror', e => problems.push(e.message)); });
+test.afterEach(() => expect(problems).toEqual([]));
+
+test('someone signed in invites a friend, then removes them', async ({ page }) => {
+  let friend: object | null = null;
+  await service(page, path => {
+    if (path === 'GET /me') return { json: { address: ME, email: null, emailVerified: false } };
+    if (path === 'GET /vaults') return { json: { vaults: [{ id: 0, friend }] } };
+    if (path === 'GET /vaults/0/messages') return { json: { messages: [{ text: '<img src=x>', at: now(), from: 'Tobi' }] } };
+    if (path === 'GET /vaults/0/history') return { json: { items: [{ type: 'deposited', amount: '250000000', at: now(), txHash: 'x' }, { type: 'created', amount: null, at: now(), txHash: 'x' }], nextCursor: null } };
+    if (path === 'PUT /vaults/0/friend') { friend = { firstName: 'Tobi', status: 'invited' }; return {}; }
+    if (path === 'DELETE /vaults/0/friend') { friend = null; return {}; }
+  });
+  await realVault(page);
+  await expect(page.locator('#vault-side')).toContainText('What happened');
+  await expect(page.locator('#vault-side')).toContainText('Put in $25');
+  await expect(page.locator('.notes')).toContainText('<img src=x>');
+  await page.getByRole('button', { name: 'Choose a friend' }).click();
+  await page.getByLabel('Their first name').fill('Tobi');
+  await page.getByRole('button', { name: 'Send the invitation' }).click();
+  await expect(page.getByRole('alert')).toHaveText('Check their email address.');
+  await page.getByLabel('Their email').fill('tobi@example.com');
+  await page.getByLabel(/^Your first name/).fill('Ada');
+  await page.getByLabel(/^Your first name/).press('Enter');
+  await expect(page.locator('#vault-side')).toContainText('We’ve asked Tobi.');
+  expect(calls.find(c => c.path.startsWith('PUT'))!.body).toEqual({ firstName: 'Tobi', email: 'tobi@example.com', ownerName: 'Ada' });
+  await page.getByRole('button', { name: 'Remove' }).click();
+  await page.locator('#sheet').getByRole('button', { name: 'Remove' }).click();
+  await expect(page.getByRole('button', { name: 'Choose a friend' })).toBeVisible();
+});
+
+test('reminders and erasing, one dialog after another', async ({ page }) => {
+  await service(page, path => {
+    if (path === 'GET /me') return { json: { address: ME, email: 'ada@example.com', emailVerified: true } };
+    if (path === 'GET /vaults') return { json: { vaults: [] } };
+    if (path.startsWith('GET')) return { json: { messages: [], items: [], nextCursor: null } };
+    if (path === 'DELETE /me') return {};
+  });
+  await realVault(page);
+  await expect(page.getByRole('button', { name: 'Choose a friend' })).toBeVisible();
+  await page.locator('#nav-wallet').click();
+  await page.getByRole('button', { name: 'Reminders and privacy' }).click();
+  await expect(page.locator('#sheet')).toContainText('We’ll email ada@example.com');
+  await page.getByRole('button', { name: 'Erase what you hold about me' }).click();
+  expect(calls.some(c => c.path === 'DELETE /me')).toBe(false);
+  await page.getByRole('button', { name: 'Erase it', exact: true }).click();
+  await expect(page.locator('#toast')).toContainText('Erased');
+  expect(calls.at(-1)!.path).toBe('DELETE /me');
+});
+
+test('another wallet’s session is never shown', async ({ page }) => {
+  await service(page, path => {
+    if (path === 'GET /me') return { json: { address: 'GSOMEONEELSE', email: 'private@example.com', emailVerified: true } };
+    if (path === 'GET /vaults') return { json: { vaults: [{ id: 0, friend: { firstName: 'Secret', status: 'accepted' } }] } };
+    if (path === 'POST /auth/signout') return {};
+  });
+  await realVault(page);
+  await expect(page.getByRole('button', { name: 'Sign in to choose a friend' })).toBeVisible();
+  await expect(page.locator('body')).not.toContainText('Secret');
+  expect(calls.some(c => c.path === 'POST /auth/signout')).toBe(true);
+});
+
+test('a vault still works when the service is down', async ({ page }) => {
+  await service(page, () => refuse(500, 'Down'));
+  await realVault(page);
+  await expect(page.locator('#vault-side')).toContainText('Your vault works as usual.');
+  await expect(page.locator('[data-do=add]')).toBeEnabled();
+});
+
+test('a sign-in request that isn’t one never reaches the wallet', async ({ page }) => {
+  await service(page, path => (path.startsWith('GET /auth/challenge') ? { json: { transaction: 'AAAA', networkPassphrase: 'x' } } : refuse(401, 'Please sign in with your wallet.')));
+  await page.goto('/#vault-0');
+  await page.evaluate(address => {
+    const w = window as unknown as { asked: boolean; useStore(s: unknown, sign: unknown): void };
+    w.asked = false;
+    w.useStore({ sample: false, address, state: 'ready', wallet: 1n, refresh: async () => {}, vaults: [{ id: 0, kind: 'rent', name: 'Rent', target: 9n, saved: 1n, createdAt: Date.now(), openAt: Date.now() + 864e6, earlyAt: null, closed: false }] }, async () => { w.asked = true; return 'x'; });
+  }, ME);
+  await page.getByRole('button', { name: 'Sign in to choose a friend' }).click();
+  await page.getByRole('button', { name: 'Sign in with your wallet' }).click();
+  await expect(page.locator('#toast')).toContainText('Nothing was signed.');
+  expect(await page.evaluate(() => (window as unknown as { asked: boolean }).asked)).toBe(false);
+});
+
+test('a friend says yes, writes, and can stop', async ({ page }) => {
+  let status = 'invited';
+  await service(page, path => {
+    if (path === `GET /friend/${TOKEN}`) return { json: { status, friendFirstName: 'Tobi', vault: { name: 'Rent', openAt: now() + 60 * DAY, earlyAt: now() + 2 * DAY, state: 'asked' } } };
+    if (path.endsWith('/accept')) { status = 'accepted'; return {}; }
+    if (path.endsWith('/messages') || path.endsWith('/stop')) return {};
+  });
+  await page.goto(`/#friend-${TOKEN}`);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Will you be their one friend, Tobi?');
+  await expect(page.locator('#chip')).toHaveText('Testnet');
+  expect(calls.every(c => c.path.startsWith('GET'))).toBe(true);
+  await page.getByRole('button', { name: 'Yes, I’m in' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('They asked to open it early.');
+  await expect.poll(() => page.evaluate(() => { const top = document.querySelector('#friend-low h1')!.getBoundingClientRect().top, mid = document.querySelector('#friend-mid')!.getBoundingClientRect(), ring = innerWidth <= 600 ? innerWidth * 0.33 : document.querySelector('#sky-friend')!.clientHeight * 0.195; return top - (mid.top + mid.bottom) / 2 - ring; })).toBeGreaterThan(0);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  await page.getByRole('button', { name: 'Send it to them' }).click();
+  await expect(page.locator('#toast')).toContainText('Write something first');
+  await page.getByRole('button', { name: 'Call me before you do anything.' }).click();
+  await page.getByRole('button', { name: 'Send it to them' }).click();
+  await expect(page.locator('#toast')).toContainText('Sent.');
+  expect(calls.at(-1)).toEqual({ path: `POST /friend/${TOKEN}/messages`, body: { text: 'Call me before you do anything.' } });
+  await page.getByRole('button', { name: 'Stop these emails' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('We’ve stopped those emails.');
+});
+
+test('stopping and confirming wait for a press, and dead links say so', async ({ page }) => {
+  await service(page, path => (path.endsWith('/stop') || path === 'POST /email/confirm' ? {} : refuse(404, 'This link doesn’t work any more.')));
+  await page.goto(`/#stop-${TOKEN}`);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Stop these emails?');
+  expect(calls).toEqual([]);
+  await page.getByRole('button', { name: 'Stop them' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('We’ve stopped those emails.');
+  await page.goto(`/#confirm-${TOKEN}`);
+  await page.getByRole('button', { name: 'Confirm my email' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Reminders are on.');
+  expect(calls.at(-1)).toEqual({ path: 'POST /email/confirm', body: { token: TOKEN } });
+  await page.goto(`/#friend-${TOKEN}`);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('This link doesn’t work any more.');
+});

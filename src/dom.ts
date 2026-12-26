@@ -19,23 +19,33 @@ export function say(text: string, ms = 3600): void {
   hide = window.setTimeout(() => el.classList.remove('on'), ms);
 }
 
-/** Opens the dialog and answers with the pressed button's name, or null if it was closed. */
-export function ask(html: string): Promise<string | null> {
+/** Opens the dialog and answers with the pressed button's name, or null if it was closed. `check` can return a problem to show, which keeps it open. */
+export function ask(html: string, check?: (pressed: string) => string | null): Promise<string | null> {
   const box = $<HTMLDialogElement>('#sheet');
   if (box.open) box.close();
   box.innerHTML = html;
   return new Promise(resolve => {
     const done = (value: string | null) => {
-      box.onclick = box.onclose = null;
+      box.onclick = box.onclose = box.onkeydown = null;
       if (box.open) box.close();
       resolve(value);
     };
     box.onclick = e => {
       const pressed = (e.target as Element).closest<HTMLElement>('[data-x]')?.dataset.x;
-      if (pressed) done(pressed);
+      if (pressed) {
+        const problem = check?.(pressed);
+        if (problem) $('#sheet [role=alert]').textContent = problem;
+        else done(pressed);
+      }
       else if (e.target === box) done(null);
     };
-    box.onclose = () => done(null);
+    box.onkeydown = e => {
+      if (e.key !== 'Enter' || !(e.target instanceof HTMLInputElement)) return;
+      e.preventDefault();
+      box.querySelector<HTMLElement>('.pill.dark[data-x]')?.click();
+    };
+    // The browser reports a close a moment late, so one from the dialog before must not close this one.
+    box.onclose = () => { if (!box.open) done(null); };
     box.showModal();
   });
 }

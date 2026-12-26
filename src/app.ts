@@ -1,4 +1,5 @@
 import './style.css';
+import { api, friendsOn, SignedOut, type Friend, type Me, type Moment, type Note, type Visit } from './api';
 import { DAY, count, daysUntil, fromIso, full, iso, nextDate, plus, short, today, untilText, withTime } from './dates';
 import { $, ask, calm, clamp, esc, hold, phone, say } from './dom';
 import { planned, scrub, showHome, startHome } from './home';
@@ -24,7 +25,7 @@ const NAME_BYTES = 32;
 /** Everything to do with Stellar loads only once a wallet is involved, so the first page stays quick. */
 const onChain = async (wallet: Wallet): Promise<Store> => new (await import('./chain')).ChainStore(wallet);
 
-let store: Store = new SampleStore();
+let store: Store = new SampleStore(), wallet: Wallet | null = null;
 let loaded = true, failed = false, busy = false, opened: { id: number; amount: bigint } | null = null;
 
 /* What is true about a vault right now */
@@ -69,6 +70,7 @@ async function load(): Promise<void> {
   loaded = failed = false;
   try { await store.refresh(); loaded = true; } catch (error) { failed = true; console.error(error); say('We couldn’t reach Stellar. Check your connection and try again.', 7000); }
   route();
+  if (loaded) void meet();
 }
 /** Looking for the extension can take a couple of seconds, so it starts before anyone asks. */
 let looking: Promise<boolean> | undefined;
@@ -83,7 +85,8 @@ async function join(): Promise<boolean> {
   const r = await run('Waiting for your wallet.', () => connect(choice));
   $('#toast').classList.remove('on');
   if (!r.ok) return false;
-  store = await onChain(r.value);
+  wallet = r.value;
+  store = await onChain(wallet);
   remember(r.value);
   await load();
   return loaded;
@@ -102,15 +105,112 @@ async function ready(): Promise<boolean> {
 function bar(): void {
   $('#nav-wallet').textContent = store.sample ? 'Connect' : loaded ? usd(store.wallet) : '…';
   $('#nav-wallet').setAttribute('aria-label', store.sample ? 'Connect a wallet' : 'Your wallet');
-  $('#chip').textContent = store.sample && view !== 'home' ? 'Sample' : 'Testnet';
+  $('#chip').textContent = store.sample && view !== 'home' && view !== 'friend' ? 'Sample' : 'Testnet';
 }
 $('#nav-wallet').addEventListener('click', async () => {
   if (store.sample) { if (await join()) location.hash = '#vaults'; return; }
   const a = store.address!;
-  const choice = await ask(`<h2>${usd(store.wallet)}</h2><p>Test USDC in your wallet, ready to save.</p><p class="soft" title="${esc(a)}">${esc(a.slice(0, 6))}…${esc(a.slice(-6))}</p><div class="st"><button class="pill dark big full" data-x="ok" autofocus>Done</button>${store.wallet < units(5) ? '<button class="pill soft big full" data-x="get">Get test money</button>' : ''}<button class="pill soft big full" data-x="out">Disconnect</button></div>`);
+  const choice = await ask(`<h2>${usd(store.wallet)}</h2><p>Test USDC in your wallet, ready to save.</p><p class="soft" title="${esc(a)}">${esc(a.slice(0, 6))}…${esc(a.slice(-6))}</p><div class="st"><button class="pill dark big full" data-x="ok" autofocus>Done</button>${store.wallet < units(5) ? '<button class="pill soft big full" data-x="get">Get test money</button>' : ''}${friendsOn ? '<button class="pill soft big full" data-x="mail">Reminders and privacy</button>' : ''}<button class="pill soft big full" data-x="out">Disconnect</button></div>`);
   if (choice === 'get') { const r = await run(APPROVE, () => store.getTestMoney()); if (r.ok) { say(`You have ${usd(store.wallet)} to save`); route(); } }
-  if (choice === 'out') { remember(null); store = new SampleStore(); loaded = true; location.hash = '#home'; route(); }
+  if (choice === 'mail') await reminders();
+  if (choice === 'out') { if (friendsOn) api.signOut().catch(() => {}); remember(null); store = new SampleStore(); wallet = null; forget('out'); loaded = true; location.hash = '#home'; route(); }
 });
+
+/* Friends, reminders and history. They come from our service, and the vaults work without it. */
+type Desk = 'off' | 'asking' | 'out' | 'in' | 'down';
+let desk: Desk = friendsOn ? 'out' : 'off', me: Me | null = null, friends = new Map<number, Friend>();
+const extras = new Map<number, { notes: Note[]; history: Moment[] }>();
+function forget(to: Desk): void { me = null; friends = new Map(); extras.clear(); desk = friendsOn ? to : 'off'; }
+/** Shows new answers, unless someone is in the middle of typing or holding. */
+const redraw = () => { if (view === 'vault' && loaded && !busy && document.activeElement?.id !== 'v-amt') vault(); };
+/** Sees whether this wallet is already signed in, without asking for anything. */
+async function meet(): Promise<void> {
+  if (!friendsOn || store.sample) return;
+  const mine = store.address;
+  if (desk !== 'in') desk = 'asking';
+  try {
+    const [who, list] = await Promise.all([api.me(), api.friends()]);
+    if (mine !== store.address) return;
+    // A session left over from another wallet must never be shown under this one.
+    if (who.address !== mine) { forget('out'); await api.signOut().catch(() => {}); } else { me = who; friends = list; desk = 'in'; }
+  } catch (error) {
+    if (mine !== store.address) return;
+    forget(error instanceof SignedOut ? 'out' : 'down');
+  }
+  redraw();
+  if (view === 'vault' && desk === 'in') void lookUp();
+}
+async function lookUp(): Promise<void> {
+  const v = current(), mine = store.address;
+  if (!v || desk !== 'in') return;
+  try {
+    const [notes, history] = await Promise.all([api.notes(v.id), api.history(v.id)]);
+    if (mine !== store.address) return;
+    const next = { notes, history }, same = JSON.stringify(extras.get(v.id)) === JSON.stringify(next);
+    extras.set(v.id, next);
+    if (!same) redraw();
+  } catch { /* what we had stays on screen */ }
+}
+async function signIn(): Promise<boolean> {
+  if (desk === 'in') return true;
+  const w = wallet;
+  if (!w) return false;
+  const choice = await ask('<h2>Sign in</h2><p>Your wallet will ask you to sign a short request. It proves the wallet is yours. It can’t move money, and it costs nothing.</p><div class="st"><button class="pill dark big full" data-x="yes" autofocus>Sign in with your wallet</button><button class="pill soft big full" data-x="no">Not now</button></div>');
+  if (choice !== 'yes') return false;
+  const r = await run('Approve the sign-in in your wallet.', () => api.signIn(w));
+  if (r.ok) await meet();
+  return r.ok && (desk as Desk) === 'in';
+}
+const field = (name: string) => $<HTMLInputElement>(`#sheet [name=${name}]`);
+const goodEmail = (name: string) => field(name).value.trim() !== '' && field(name).validity.valid;
+async function chooseFriend(v: Vault): Promise<void> {
+  const had = friends.has(v.id);
+  if (!(await signIn())) return;
+  if (!had && friends.has(v.id)) return;
+  const input = { firstName: '', email: '', ownerName: '' };
+  const choice = await ask(`<h2>Bring one friend</h2><p>Pick someone you’d listen to. They get one email asking if they agree, and nothing more unless they say yes.</p><div class="form"><label>Their first name<input class="type" name="friend" maxlength="40" autocomplete="off"></label><label>Their email<input class="type" name="email" type="email" maxlength="254" autocomplete="off"></label><label>Your first name, so they know who it is<input class="type" name="me" maxlength="40" autocomplete="given-name"></label></div><p role="alert"></p><div class="st"><button class="pill dark big full" data-x="send">Send the invitation</button><button class="pill soft big full" data-x="no">Not now</button></div><small>They’ll see this vault’s name and dates, but never how much is in it. We keep names and emails encrypted.</small>`, pressed => {
+    if (pressed !== 'send') return null;
+    Object.assign(input, { firstName: field('friend').value.trim(), email: field('email').value.trim(), ownerName: field('me').value.trim() });
+    return !input.firstName ? 'What’s their first name?' : !goodEmail('email') ? 'Check their email address.' : !input.ownerName ? 'Add your first name, so they know it’s you.' : null;
+  });
+  if (choice !== 'send') return;
+  const r = await run('Sending the invitation.', () => api.invite(v.id, input));
+  if (!r.ok) return;
+  await meet();
+  say(`We’ve invited ${input.firstName}`);
+}
+async function reminders(): Promise<void> {
+  if (!(await signIn())) return;
+  const on = me?.email;
+  let email = '';
+  const choice = await ask(`<h2>Reminders</h2>${on ? `<p>${me!.emailVerified ? `We’ll email ${esc(on)} the day before a vault opens, and on the day.` : `We sent a link to ${esc(on)}. Press it to turn reminders on.`}</p>` : '<p>Get an email the day before a vault opens, and on the day.</p>'}<div class="form"><label>${on ? 'Use another email' : 'Your email'}<input class="type" name="email" type="email" maxlength="254" autocomplete="email"></label></div><p role="alert"></p><div class="st"><button class="pill dark big full" data-x="save">Send me a link to confirm</button>${on ? '<button class="pill soft big full" data-x="stop">Stop reminders</button>' : ''}<button class="pill soft big full" data-x="erase">Erase what you hold about me</button></div>`, pressed => {
+    if (pressed !== 'save') return null;
+    email = field('email').value.trim();
+    return goodEmail('email') ? null : 'Check your email address.';
+  });
+  if (choice === 'save' && (await run('Sending the link.', () => api.setEmail(email))).ok) { await meet(); say('Check your inbox for the link'); }
+  if (choice === 'stop' && (await run('Stopping reminders.', () => api.clearEmail())).ok) { await meet(); say('Reminders are off'); }
+  if (choice === 'erase') {
+    const sure = await ask('<h2>Erase it all?</h2><p>This removes your email, your friends, their messages and your sign-ins from our service. You can’t undo it.</p><p>Your vaults and money stay exactly as they are. What’s on Stellar is public and can’t be erased.</p><div class="st"><button class="pill dark big full" data-x="no" autofocus>Keep it</button><button class="pill soft big full" data-x="yes">Erase it</button></div>');
+    if (sure === 'yes' && (await run('Erasing.', () => api.erase())).ok) { forget('out'); redraw(); say('Erased'); }
+  }
+}
+const STANDING: Record<Friend['status'], (name: string) => string> = {
+  invited: n => `We’ve asked ${n}. They’ll only hear about this vault if they say yes.`,
+  accepted: n => `${n} said yes. If you ask to open it early, they’ll hear straight away.`,
+  declined: n => `${n} said no this time. You can choose someone else.`,
+  stopped: n => `${n} stopped these emails. You can choose someone else.`,
+};
+function friendCard(v: Vault): string {
+  if (store.sample || desk === 'off' || desk === 'asking') return '';
+  const f = friends.get(v.id), notes = extras.get(v.id)?.notes ?? [];
+  const said = notes.length ? `<ul class="notes">${notes.slice(0, 5).map(n => `<li>${esc(n.text)}<small>${esc(n.from)}, ${full(n.at * 1000)}</small></li>`).join('')}</ul>` : '';
+  if (v.closed) return said ? `<div class="card"><h3>From your friend</h3>${said}</div>` : '';
+  if (desk === 'down') return '<div class="card"><h3>Your one friend</h3><p class="soft">We can’t reach our message service right now. Your vault works as usual.</p><button class="pill soft" data-do="meet">Try again</button></div>';
+  if (!f) return `<div class="card"><h3>Bring one friend</h3><p class="soft">If you ask to open this early, they hear straight away. They can write to you, but never touch the money.</p>${said}<button class="pill soft" data-do="friend">${desk === 'in' ? 'Choose a friend' : 'Sign in to choose a friend'}</button></div>`;
+  return `<div class="card"><h3>${esc(f.firstName)}</h3><p class="soft">${STANDING[f.status](esc(f.firstName))}</p>${said}<div class="row"><button class="pill soft" data-do="friend">Choose someone else</button><button class="pill soft" data-do="unfriend">Remove</button></div></div>`;
+}
+const MOMENTS: Record<string, string> = { created: 'Started', deposited: 'Put in', early_asked: 'Asked to open early', early_cancelled: 'Kept it shut', opened: 'Opened' };
 
 /* Your vaults */
 const WAIT = '<div class="wait"><span class="spin"></span><p>Reading your vaults from Stellar</p></div>';
@@ -154,7 +254,7 @@ function vault(): void {
     mid.innerHTML = '';
     low.innerHTML = `<h2>${usd(v.saved)} ${gone ? 'is yours.' : 'was yours.'}</h2><p>${gone ? 'It’s back in your wallet.' : 'You opened this vault and took the money out.'}</p><div class="row"><a class="pill white big" href="#new">Save for something else</a><a class="pill glass big" href="#vaults">Your vaults</a></div>`;
     lead({ R: 0.5, cy: 0.1, glow: 2, spread: 1.2, blade: 1, iris: 1, flood: 1 }, 3);
-    side.innerHTML = log(v) || facts(v);
+    side.innerHTML = (log(v) || facts(v)) + friendCard(v);
     return;
   }
   mid.innerHTML = `<b>${usd(v.saved)}</b><span>${day ? 'The day has come' : `opens ${untilText(opensAt(v))}`}</span>`;
@@ -165,7 +265,7 @@ function vault(): void {
   const short = amount > store.wallet;
   const add = `<div class="card"><h3>Add money</h3><div class="amts" role="group" aria-label="How much to add">${PRESETS.map(a => `<button type="button" data-amt="${a}" aria-pressed="${!typed && units(a) === amount}">$${a}</button>`).join('')}</div><input class="type" id="v-amt" inputmode="decimal" autocomplete="off" aria-label="Or type an amount in dollars" placeholder="Or type an amount" value="${esc(typed)}"><button class="pill dark big full" data-do="add" ${short ? 'disabled' : ''}>${addText()}</button></div>`;
   const early = v.earlyAt && !day ? `<div class="card"><h3>Opens early, ${esc(withTime(v.earlyAt))}</h3><p class="soft">You can still change your mind.</p><button class="pill dark" style="margin-top:14px" data-do="undo">Keep it shut</button></div>` : '';
-  side.innerHTML = head + (day ? `<div class="card"><h3>${v.earlyAt && v.openAt > Date.now() ? 'Your wait is over' : 'You made it'}</h3><p class="soft">Press and hold “Hold to open”. All ${usd(v.saved)} goes straight to your wallet.</p></div>` : early + add + facts(v)) + log(v)
+  side.innerHTML = head + (day ? `<div class="card"><h3>${v.earlyAt && v.openAt > Date.now() ? 'Your wait is over' : 'You made it'}</h3><p class="soft">Press and hold “Hold to open”. All ${usd(v.saved)} goes straight to your wallet.</p></div>` : early + add + friendCard(v) + facts(v)) + log(v)
     + (day || v.earlyAt ? '' : '<button class="pill soft big full" data-do="early" style="background:var(--card)">Ask to open it early</button>')
     + (store.sample && !day ? `<p class="demo">Only in the sample: <button data-do="skip">${v.earlyAt ? 'skip the two days' : 'skip to the day'}</button></p>` : '');
   if (day) hold($('#open-it'), p => {
@@ -181,6 +281,8 @@ function vault(): void {
 const addText = () => (amount > store.wallet ? 'Not enough in your wallet' : `Add ${usd(amount)}`);
 const facts = (v: Vault) => `<div class="card"><dl><div><dt>${v.closed ? 'Date you chose' : 'Opens'}</dt><dd>${full(v.openAt)}</dd></div>${left(v) && !v.closed ? `<div><dt>To get there</dt><dd>${usd(perWeek(left(v), daysUntil(v.openAt)))} a week</dd></div>` : ''}<div><dt>Started</dt><dd>${full(v.createdAt)}</dd></div>${v.friend ? `<div><dt>Friend</dt><dd>${esc(v.friend)}</dd></div>` : ''}</dl></div>`;
 function log(v: Vault): string {
+  const history = extras.get(v.id)?.history;
+  if (!store.sample && history?.length) return `<div class="card"><h3>What happened</h3><dl>${history.slice(0, 8).map(m => `<div><dt>${full(m.at * 1000)}</dt><dd>${esc(MOMENTS[m.type] ?? m.type)}${m.amount ? ` ${usd(BigInt(m.amount))}` : ''}</dd></div>`).join('')}</dl></div>`;
   if (!v.log) return '';
   const older = v.log.slice(4).reduce((a, x) => a + x.amount, 0n);
   return `<div class="card"><h3>What you put in</h3><dl>${v.log.slice(0, 4).map(x => `<div><dt>${full(x.at)}</dt><dd>${usd(x.amount)}</dd></div>`).join('')}${older ? `<div><dt>Before that</dt><dd>${usd(older)}</dd></div>` : ''}</dl></div>`;
@@ -217,11 +319,18 @@ $('#vault-side').addEventListener('click', async e => {
     void logo.offsetWidth;
     logo.classList.add('fed');
   }
+  if (action === 'meet') void meet();
+  if (action === 'friend') await chooseFriend(v);
+  if (action === 'unfriend') {
+    const name = friends.get(v.id)?.firstName ?? 'your friend';
+    const choice = await ask(`<h2>Remove ${esc(name)}?</h2><p>They won’t hear about this vault any more, and their link stops working.</p><div class="st"><button class="pill dark big full" data-x="no" autofocus>Keep them</button><button class="pill soft big full" data-x="yes">Remove</button></div>`);
+    if (choice === 'yes' && (await run('Removing them.', () => api.remove(v.id))).ok) { await meet(); say(`${name} is removed`); }
+  }
   if (action === 'undo') { const r = await run(APPROVE, () => store.cancelEarly(v.id)); vault(); if (r.ok) say('Good. It stays shut.'); }
   if (action === 'skip' && store instanceof SampleStore) { store.skip(v.id); vault(); scrollTo({ top: 0, behavior: 'smooth' }); }
   if (action === 'early') {
     const at = Math.min(Date.now() + 2 * DAY, v.openAt);
-    const choice = await ask(`<h2>Open it early?</h2><p>It would open on ${esc(withTime(at))}${at < v.openAt ? ', two days from now' : ''}. You can change your mind until then.</p><div class="st"><button class="pill dark big full" data-x="no" autofocus>Leave it shut</button><button class="pill soft big full" data-x="yes">Ask to open it</button></div>`);
+    const choice = await ask(`<h2>Open it early?</h2><p>It would open on ${esc(withTime(at))}${at < v.openAt ? ', two days from now' : ''}. You can change your mind until then.${!store.sample && friends.get(v.id)?.status === 'accepted' ? ` We’ll let ${esc(friends.get(v.id)!.firstName)} know.` : ''}</p><div class="st"><button class="pill dark big full" data-x="no" autofocus>Leave it shut</button><button class="pill soft big full" data-x="yes">Ask to open it</button></div>`);
     if (choice !== 'yes') return;
     const r = await run(APPROVE, () => store.askEarly(v.id));
     vault();
@@ -234,7 +343,7 @@ interface Draft { step: number; kind: Kind; name: string; target: number; open: 
 const blank = (): Draft => ({ step: 0, kind: 'rent', name: '', target: KINDS.rent.target, open: KINDS.rent.open(), friend: '', first: units(5), planned: false });
 let draft = blank();
 type Step = 'kind' | 'target' | 'date' | 'friend' | 'lock';
-/** The friend's part needs the backend, so for now it is only in the sample. */
+/** With a real vault, the friend is chosen on its page afterwards, because that needs a sign-in. */
 const steps = (): Step[] => (store.sample ? ['kind', 'target', 'date', 'friend', 'lock'] : ['kind', 'target', 'date', 'lock']);
 const step = (): Step => steps()[Math.min(draft.step, steps().length - 1)]!;
 const draftName = () => (draft.kind === 'other' ? draft.name.trim() : KINDS[draft.kind].name);
@@ -272,7 +381,7 @@ function start(focus?: string): void {
     kind: () => ['What’s it for?', `<div class="kinds">${KIND_ORDER.map(k => `<button type="button" data-k="${k}" ${pressed(k === d.kind)}>${KINDS[k].name}${badge(k)}</button>`).join('')}</div>${d.kind === 'other' ? `<input type="text" id="d-name" aria-label="Give it a name" maxlength="20" placeholder="Give it a name" autocomplete="off" value="${esc(d.name)}"><p>Names on Stellar are public, so leave out anything private.</p>` : ''}`],
     target: () => ['How much do you need?', `<input type="range" id="d-target" aria-label="How much you need, in dollars" min="10" max="2000" step="10" value="${d.target}"><p>This is your goal, not a rule. You save in USDC, a digital dollar.</p>`],
     date: () => ['When should it open?', `<div class="quick">${([[30, '1 month'], [91, '3 months'], [182, '6 months'], [365, '1 year']] as const).map(([n, t]) => `<button type="button" data-gap="${n}" ${pressed(n === daysAway())}>${t}</button>`).join('')}</div><input type="date" id="d-open" aria-label="Or type the date" min="${iso(plus(today(), 1))}" max="${iso(plus(today(), 5 * 365 - 1))}" value="${iso(d.open)}"><p id="d-week"></p>`],
-    friend: () => ['Who’s your one friend?', `<input type="text" id="d-friend" aria-label="Your friend’s first name" placeholder="Their first name" maxlength="14" autocomplete="off" value="${esc(d.friend)}"><p>They’ll only hear from us if you ask to open it early. They can never touch the money. This part is coming soon.</p>`],
+    friend: () => ['Who’s your one friend?', `<input type="text" id="d-friend" aria-label="Your friend’s first name" placeholder="Their first name" maxlength="14" autocomplete="off" value="${esc(d.friend)}"><p>They’ll only hear from us if you ask to open it early. They can never touch the money.${friendsOn ? '' : ' This part is coming soon.'}</p>`],
     lock: () => ['Ready to shut it?', `<p>${usd(units(d.target))} for ${esc(d.kind === 'other' ? draftName() : KINDS[d.kind].noun)}, shut until ${full(d.open)}. How much goes in first?</p><div class="quick">${PRESETS.map(a => `<button type="button" data-first="${a}" ${pressed(units(a) === d.first)}>$${a}</button>`).join('')}</div>`],
   }[s]() as [string, string];
   const next = s === 'lock' ? '<button class="hold" id="shut-it" type="button"><i></i><span>Hold to lock</span></button>' : `<button type="button" class="pill white big" data-do="next" ${s === 'kind' && !draftName() ? 'disabled' : ''}>${s === 'friend' && !d.friend.trim() ? 'Skip for now' : 'Next'}</button>`;
@@ -360,18 +469,88 @@ $('#p-go').addEventListener('click', () => {
   draft = { ...blank(), target: clamp(Math.round(p.total / 10) * 10, 10, 2000), open: plus(today(), p.days), planned: true };
 });
 
+/* Pages opened from an email. The friend has no account: the link is private to them. */
+let link: { kind: string; token: string } | null = null, visit: Visit | null = null, note = '', finished = '';
+const QUICK = ['Is everything okay?', 'Call me before you do anything.', 'You’re so close. Hold on.'];
+async function arrive(kind: string, token: string): Promise<void> {
+  if (link?.kind === kind && link.token === token) return guest();
+  link = { kind, token };
+  visit = null;
+  note = finished = '';
+  if (!friendsOn) finished = 'This link doesn’t work any more.';
+  guest();
+  if (kind !== 'friend' || finished) return;
+  try {
+    const v = await api.visit(token);
+    if (link.token === token) visit = v;
+  } catch (error) {
+    if (link.token === token) finished = error instanceof Shown ? error.message : 'Something went wrong. Please try the link again.';
+  }
+  if (view === 'friend') guest();
+}
+function guest(focus?: string): void {
+  if (!link) return;
+  const mid = $('#friend-mid'), low = $('#friend-low'), v = visit?.vault, name = visit ? esc(visit.friendFirstName) : '';
+  // Writing a message needs more room than the other questions do.
+  $('#sky-friend').classList.toggle('tall', !finished && link.kind === 'friend' && visit?.status === 'accepted' && visit.vault.state !== 'opened');
+  place(mid, spot().cy, $('#sky-friend'));
+  mid.innerHTML = '';
+  lead({ ...spot(), glow: 0.5, spread: 0.35, hueA: 0, hueB: 1, moon: link.kind === 'confirm' ? 0 : 1 }, 6);
+  const button = (go: string, text: string, kind = 'white') => `<button type="button" class="pill ${kind} big" data-go="${go}">${text}</button>`;
+  const stop = '<button type="button" class="quiet" data-go="stop">Stop these emails</button>';
+  if (finished) low.innerHTML = `<h1>${esc(finished)}</h1><a class="pill glass big" href="#home">What is Breakday?</a>`;
+  else if (link.kind === 'confirm') low.innerHTML = `<h1>Turn on reminders?</h1><p>We’ll email you the day before a vault opens, and on the day.</p>${button('confirm', 'Confirm my email')}`;
+  else if (link.kind === 'stop') low.innerHTML = `<h1>Stop these emails?</h1><p>You won’t hear about this vault again, and the person who chose you can’t ask you again for it.</p>${button('stop', 'Stop them')}`;
+  else if (!visit || !v) low.innerHTML = '<span class="spin"></span><p>Opening your invitation</p>';
+  else {
+    const day = v.earlyAt && v.earlyAt < v.openAt ? v.earlyAt : v.openAt;
+    if (v.state !== 'opened') mid.innerHTML = `<b class="s">${short(new Date(day * 1000))}</b><span>${v.state === 'openable' ? 'ready to open' : `opens ${untilText(day * 1000)}`}</span>`;
+    if (visit.status === 'invited') low.innerHTML = `<h1>Will you be their one friend, ${name}?</h1><p>They’re saving for “${esc(v.name)}” and locked it until ${full(v.openAt * 1000)}. If they ask to open it early, we’ll email you, so you can check in. You can’t see or touch the money.</p><div class="row">${button('accept', 'Yes, I’m in')}${button('decline', 'No thanks', 'glass')}</div>`;
+    else if (visit.status !== 'accepted') low.innerHTML = '<h1>You won’t hear from us.</h1><p>We’ve stopped emails about this vault.</p>';
+    else if (v.state === 'opened') low.innerHTML = `<h1>They opened it.</h1><p>“${esc(v.name)}” is open, and the savings are back with them. Thanks for being there, ${name}.</p>`;
+    else low.innerHTML = `<h1>${v.state === 'asked' ? 'They asked to open it early.' : 'You’re their one friend.'}</h1><p>${v.state === 'asked' ? `“${esc(v.name)}” opens on ${esc(withTime(v.earlyAt! * 1000))}, unless they change their mind. You can’t stop it, but you can talk to them.` : `We’ll email you if they ask to open “${esc(v.name)}” early.`}</p><div class="quick">${QUICK.map((q, i) => `<button type="button" data-quick="${i}" aria-pressed="${note === q}">${q}</button>`).join('')}</div><input type="text" id="note" maxlength="280" aria-label="Your message" placeholder="Or write your own" autocomplete="off" value="${esc(note)}">${button('write', 'Send it to them')}${stop}`;
+  }
+  if (focus) low.querySelector<HTMLElement>(focus)?.focus({ preventScroll: true });
+}
+$('#friend-low').addEventListener('input', e => {
+  if ((e.target as Element).id !== 'note') return;
+  note = (e.target as HTMLInputElement).value;
+  for (const b of document.querySelectorAll('#friend-low [data-quick]')) b.setAttribute('aria-pressed', 'false');
+});
+$('#friend-low').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.target as Element).id === 'note') $('#friend-low [data-go=write]').click(); });
+$('#friend-low').addEventListener('click', async e => {
+  const data = (e.target as Element).closest('button')?.dataset, here = link;
+  if (!data || !here || busy) return;
+  if (data.quick) { note = QUICK[Number(data.quick)]!; return guest(`[data-quick="${data.quick}"]`); }
+  const go = data.go;
+  if (go === 'write' && !note.trim()) { say('Write something first, or pick one of the three.'); return; }
+  const r = await run('One moment.', async () => {
+    if (go === 'confirm') { await api.confirmEmail(here.token); finished = 'Reminders are on.'; }
+    if (go === 'write') { await api.write(here.token, note.trim()); note = ''; }
+    if (go === 'accept' || go === 'decline' || go === 'stop') {
+      await api.answer(here.token, go);
+      if (go === 'accept') visit = await api.visit(here.token);
+      else finished = go === 'stop' ? 'We’ve stopped those emails.' : 'No problem. You won’t hear from us.';
+    }
+  });
+  if (link !== here) return;
+  if (r.ok) guest();
+  if (r.ok && go === 'write') say('Sent. They’ll see it on their vault’s page.');
+});
+
 /* Pages */
-const VIEWS = ['home', 'vaults', 'vault', 'new'] as const;
+const VIEWS = ['home', 'vaults', 'vault', 'new', 'friend'] as const;
 let view: (typeof VIEWS)[number] | '' = '';
 function route(): void {
   if ($<HTMLDialogElement>('#sheet').open) $<HTMLDialogElement>('#sheet').close();
   const hash = location.hash.slice(1) || 'home', site = hash === 'home' || hash === 'plan';
-  const next = site ? 'home' : /^vault-\d+$/.test(hash) ? 'vault' : hash === 'new' ? 'new' : 'vaults', changed = next !== view;
+  const mailed = /^(friend|stop|confirm)-([\w-]{32})$/.exec(hash);
+  const next = site ? 'home' : mailed ? 'friend' : /^vault-\d+$/.test(hash) ? 'vault' : hash === 'new' ? 'new' : 'vaults', changed = next !== view;
   view = next;
   for (const n of VIEWS) $(`#v-${n}`).hidden = n !== next;
   $('#nav-how').hidden = $('#nav-go').hidden = !site;
-  $('#nav-vaults').hidden = next === 'vaults';
-  $('#nav-wallet').hidden = site;
+  $('#nav-vaults').hidden = next === 'vaults' || next === 'friend';
+  $('#nav-wallet').hidden = site || next === 'friend';
   bar();
   const root = document.documentElement;
   root.style.scrollBehavior = 'auto';
@@ -379,8 +558,9 @@ function route(): void {
   repaint();
   if (next === 'home') { hang('#sky-home'); showHome(); if (changed) Object.assign(now, want); if (hash === 'plan') $('#plan').scrollIntoView(); }
   if (next === 'vaults') list();
-  if (next === 'vault') { hang('#sky-vault'); vault(); }
+  if (next === 'vault') { hang('#sky-vault'); vault(); void lookUp(); }
   if (next === 'new') { hang('#sky-new'); start(); }
+  if (next === 'friend') { hang('#sky-friend'); void arrive(mailed![1]!, mailed![2]!); }
   root.style.scrollBehavior = '';
 }
 addEventListener('hashchange', () => { if (location.hash !== '#sheet') route(); });
@@ -399,6 +579,7 @@ addEventListener('resize', () => {
     if (view === 'vaults') list();
     if (view === 'vault' && document.activeElement?.id !== 'v-amt') { place($('#vault-mid'), CY(), $('#sky-vault')); const v = current(); if (v && !v.closed) lead(pose(v), 5); }
     if (view === 'new') { place($('#new-mid'), spot().cy, $('#sky-new')); poseDraft(); }
+    if (view === 'friend' && document.activeElement?.id !== 'note') guest();
   }, 150);
 });
 /** Countdowns move on, and a vault becomes ready, without a refresh. */
@@ -407,16 +588,20 @@ setInterval(() => {
   if (view === 'vault' && loaded) { const v = current(); if (v && !v.closed && isReady(v) !== !!document.querySelector('#open-it')) vault(); else if (v && !v.closed && !isReady(v)) $('#vault-mid span').textContent = `opens ${untilText(opensAt(v))}`; }
 }, 5000);
 
+document.body.classList.toggle('friends', friendsOn);
 startLight();
 startHome();
 setTimeout(findVarial, 600);
 try {
   const saved = JSON.parse(localStorage.getItem(SAVED) ?? 'null') as { name?: unknown; address?: unknown } | null;
   if (saved && (saved.name === 'varial' || saved.name === 'albedo') && typeof saved.address === 'string' && /^G[A-Z2-7]{55}$/.test(saved.address)) {
-    const wallet = restore(saved.name, saved.address);
+    wallet = restore(saved.name, saved.address);
     loaded = false;
     void onChain(wallet).then(s => { store = s; return load(); }).catch(() => { failed = true; route(); });
   }
 } catch { /* start fresh */ }
 route();
-if (import.meta.env.MODE === 'test') Object.assign(window, { useStore: (s: Store) => { store = s; loaded = true; route(); } });
+if (import.meta.env.MODE === 'test') Object.assign(window, {
+  useStore: (s: Store, sign?: Wallet['sign']) => { store = s; wallet = sign ? { name: 'albedo', address: s.address!, sign } : null; loaded = true; route(); void meet(); },
+  useWallet: async (address: string, sign: Wallet['sign']) => { wallet = { name: 'albedo', address, sign }; store = await onChain(wallet); await load(); },
+});
