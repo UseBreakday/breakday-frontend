@@ -57,13 +57,15 @@ test.describe('with the offline worker', () => {
   test('a push from outside becomes a notification, even a broken one', async ({ page, context, baseURL }) => {
     await context.grantPermissions(['notifications']);
     await page.goto('/#vaults');
-    const cdp = await context.newCDPSession(page), found = new Promise<string>(done => { cdp.on('ServiceWorker.workerRegistrationUpdated', e => { const r = e.registrations.find(x => !x.isDeleted); if (r) done(r.registrationId); }); });
+    const cdp = await context.newCDPSession(page), ids = new Set<string>();
+    cdp.on('ServiceWorker.workerRegistrationUpdated', e => { for (const r of e.registrations) if (r.isDeleted) ids.delete(r.registrationId); else ids.add(r.registrationId); });
     await cdp.send('ServiceWorker.enable');
-    const registrationId = await found;
     await page.evaluate(() => navigator.serviceWorker.ready);
     await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller?.state)).toBe('activated');
     const shown = () => page.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map(n => [n.title, n.body, n.data as string]));
-    const push = (data: string) => cdp.send('ServiceWorker.deliverPushMessage', { origin: baseURL!, registrationId, data });
+    // The browser can still list a worker from the test before, so every one it knows gets the push.
+    const push = async (data: string) => { for (const registrationId of ids) await cdp.send('ServiceWorker.deliverPushMessage', { origin: baseURL!, registrationId, data }).catch(() => {}); };
+    await expect.poll(() => ids.size).toBeGreaterThan(0);
     await push(JSON.stringify({ title: 'Today is the day', body: '“Rent” is ready to open.', to: '#vault-3', tag: 'today-3' }));
     await expect.poll(shown).toEqual([['Today is the day', '“Rent” is ready to open.', '#vault-3']]);
     await push(JSON.stringify({ title: 'Hi', body: 'x', to: 'https://evil.example', tag: 'today-3' }));
