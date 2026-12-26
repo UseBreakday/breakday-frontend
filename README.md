@@ -1,1 +1,78 @@
-# frontend
+# Breakday frontend
+
+[![CI](https://github.com/UseBreakday/breakday-frontend/actions/workflows/ci.yml/badge.svg)](https://github.com/UseBreakday/breakday-frontend/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
+The web app for Breakday. Put USDC in a vault, choose a day, and it stays shut until then.
+
+> **Testnet only.** It uses test money. The [contract](https://github.com/UseBreakday/breakday-contract) behind it has not been audited.
+
+## What you can do
+
+- Look around with sample vaults, no wallet needed
+- Connect [Varial](https://varialwallet.com) (once called Freighter) or [Albedo](https://albedo.link)
+- Get free test money in one step
+- Start a vault by turning the ring to pick a day
+- Add money, ask to open early, change your mind, and open it on the day
+
+Choosing a friend works in the sample only. It needs the [backend](https://github.com/UseBreakday/breakday-backend), which is still being built.
+
+## Run it
+
+You need Node.js 22 or newer.
+
+```bash
+npm ci
+npm run dev
+```
+
+It connects to Testnet without any setup. To change where it connects, copy `.env.example` to `.env`.
+
+## How it is put together
+
+| File | What it does |
+|---|---|
+| `src/app.ts` | The screens and what happens when you press things |
+| `src/home.ts` | The first page and its scroll film |
+| `src/eclipse.js`, `src/light.ts` | The eclipse, drawn by one WebGL shader |
+| `src/chain.ts` | Everything that talks to Stellar |
+| `src/wallet.ts` | Connecting a wallet and asking it to sign |
+| `src/sample.ts` | The sample vaults |
+| `src/money.ts`, `src/dates.ts` | Exact amounts, and calendar days |
+
+There is no framework. The Stellar code loads only when a wallet is involved, so the first page stays quick.
+
+### Rules the code keeps
+
+- **It never sees a secret key.** The wallet signs, and the app stops if the signed request isn't the one it sent.
+- **It doesn't need our server.** Saving and opening go straight to the contract.
+- **Amounts are whole numbers** of USDC's smallest unit, and are never rounded up on screen.
+- **It never guesses.** If the network doesn't confirm a payment, the app says so and doesn't try again by itself.
+
+## Tests
+
+```bash
+npm test              # amounts, dates and contract answers
+npm run test:e2e      # every screen, on a computer and a phone
+npm run test:live     # a full journey on Testnet with a new throwaway wallet
+```
+
+The first time, run `npx playwright install chromium`.
+
+## Put it online
+
+It's a static site. `npm run build` writes it to `dist/`. `vercel.json` holds the security headers. If you change a network address, add the new one to `connect-src` there too.
+
+## The other parts
+
+- [breakday-contract](https://github.com/UseBreakday/breakday-contract): the lock
+- [breakday-backend](https://github.com/UseBreakday/breakday-backend): messages to friends, and history
+- [breakday-deploy](https://github.com/UseBreakday/breakday-deploy): setup and end-to-end tests
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems privately, as [SECURITY.md](SECURITY.md) explains.
+
+## Licence
+
+[MIT](LICENSE). Stellar is a trademark of the Stellar Development Foundation. Breakday isn't connected to them.

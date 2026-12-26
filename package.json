@@ -1,0 +1,38 @@
+{
+  "name": "breakday-frontend",
+  "version": "0.1.0",
+  "description": "The Breakday web app",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --exclude tests/live.test.ts --exclude \"tests/e2e/**\"",
+    "test:live": "vitest run tests/live.test.ts",
+    "test:e2e": "playwright test"
+  },
+  "repository": "github:UseBreakday/breakday-frontend",
+  "license": "MIT",
+  "dependencies": {
+    "@albedo-link/intent": "0.13.0",
+    "@fontsource-variable/inter": "6.0.0",
+    "@stellar/stellar-sdk": "17.5.0",
+    "@stellar/varial-sdk": "7.0.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@types/node": "26.6.12",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
+  },
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "overrides": {
+    "axios": "1.23.0",
+    "semver": "7.8.6"
+  }
+}
