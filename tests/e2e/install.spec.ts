@@ -65,11 +65,10 @@ test.describe('with the offline worker', () => {
     const shown = () => page.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map(n => [n.title, n.body, n.data as string]));
     // The browser can still list a worker from the test before, so every one it knows gets the push.
     const push = async (data: string) => { for (const registrationId of ids) await cdp.send('ServiceWorker.deliverPushMessage', { origin: baseURL!, registrationId, data }).catch(() => {}); };
-    await expect.poll(() => ids.size).toBeGreaterThan(0);
-    await push(JSON.stringify({ title: 'Today is the day', body: '“Rent” is ready to open.', to: '#vault-3', tag: 'today-3' }));
-    await expect.poll(shown).toEqual([['Today is the day', '“Rent” is ready to open.', '#vault-3']]);
-    await push(JSON.stringify({ title: 'Hi', body: 'x', to: 'https://evil.example', tag: 'today-3' }));
-    await expect.poll(shown).toEqual([['Hi', 'x', '#notices']]);
+    // Ours can turn up a moment after an old one, so it is sent until it lands. The tag keeps it to one notification.
+    const lands = (data: string, seen: string[][]) => expect(async () => { await push(data); await expect.poll(shown, { timeout: 1500 }).toEqual(seen); }).toPass({ timeout: 30_000 });
+    await lands(JSON.stringify({ title: 'Today is the day', body: '“Rent” is ready to open.', to: '#vault-3', tag: 'today-3' }), [['Today is the day', '“Rent” is ready to open.', '#vault-3']]);
+    await lands(JSON.stringify({ title: 'Hi', body: 'x', to: 'https://evil.example', tag: 'today-3' }), [['Hi', 'x', '#notices']]);
     await push('not json');
     await expect.poll(async () => (await shown()).map(n => n[0])).toContain('Breakday');
   });
