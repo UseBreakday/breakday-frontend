@@ -1,0 +1,20 @@
+# Weekly updates. New releases wait a week first, because most malicious ones are caught within days.
+# Security fixes don't wait.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: Africa/Lagos }
+    cooldown: { default-days: 7 }
+    open-pull-requests-limit: 5
+    groups:
+      small-updates:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: Africa/Lagos }
+    cooldown: { default-days: 7 }
+    open-pull-requests-limit: 5
+    groups:
+      small-updates:
+        update-types: [minor, patch]
