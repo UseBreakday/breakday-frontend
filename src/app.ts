@@ -3,6 +3,7 @@ import { api, serviceOn, SignedOut, type InGroup, type Friend, type Me, type Mom
 import { DAY, count, daysUntil, fromIso, full, iso, nextDate, plus, short, today, untilText, withTime } from './dates';
 import { $, ask, calm, clamp, esc, hold, phone, say } from './dom';
 import { drop, keep, seen, SeenStore } from './offline';
+import { allowTaps, canInstall, install, lookAtTaps, renewTaps, startDevice, startTaps, stopTaps } from './device';
 import { planned, scrub, showHome, startHome } from './home';
 import { bars, line } from './charts';
 import { about, local, rateFor, setRates, shown, toUsd } from './currency';
@@ -159,7 +160,7 @@ $('#nav-wallet').addEventListener('click', async () => {
   if (choice === 'out') leave();
 });
 function leave(): void {
-  { if (serviceOn) api.signOut().catch(() => {}); remember(null); drop(); store = new SampleStore(); wallet = null; forget('out'); example(); loaded = true; stale(); location.hash = '#home'; route(); }
+  { stopTaps().catch(() => {}); if (serviceOn) api.signOut().catch(() => {}); remember(null); drop(); store = new SampleStore(); wallet = null; forget('out'); example(); loaded = true; stale(); location.hash = '#home'; route(); }
 }
 
 /* Friends, reminders and history. They come from our service, and the vaults work without it. */
@@ -215,6 +216,7 @@ async function meet(): Promise<void> {
     // A session left over from another wallet must never be shown under this one.
     if (who.address !== mine) { forget('out'); await api.signOut().catch(() => {}); } else {
       me = who; friends = list; desk = 'in';
+      renewTaps().catch(() => {});
       // Their account's settings win, because this device may be new or borrowed.
       const kept = await api.settings().catch(() => undefined);
       if (mine !== store.address) return;
@@ -377,7 +379,7 @@ $('#v-profile').addEventListener('change', e => {
   const f = e.target as HTMLInputElement, name = f.dataset.pref, n = prefs.notify;
   if (!name) return;
   let change: Partial<Prefs> = {};
-  if (name === 'before' || name === 'day' || name === 'messages' || name === 'plans') change = { notify: { ...n, [name]: f.checked } };
+  if (name === 'before' || name === 'day' || name === 'messages' || name === 'plans' || name === 'added') change = { notify: { ...n, [name]: f.checked } };
   else if (name === 'quiet') change = { notify: { ...n, quiet: f.checked ? { from: 22, to: 7 } : null } };
   else if (name === 'quietFrom' || name === 'quietTo') change = { notify: { ...n, quiet: { from: 22, to: 7, ...n.quiet, [name === 'quietFrom' ? 'from' : 'to']: Number(f.value) } } };
   else if (name === 'monthlyGoal') {
@@ -756,6 +758,27 @@ async function shareStory(): Promise<void> {
   say('Saved. Add it to your story or status.');
 }
 
+/* On the phone */
+async function putOnPhone(): Promise<void> {
+  if (canInstall() === 'ask') { if (await install()) say('Breakday is on your device'); refreshView(); return; }
+  await ask('<h2>Add it to your Home Screen</h2><ol class="how"><li>Press <b>Share</b>, the square with an arrow pointing up.</li><li>Scroll down and choose <b>Add to Home Screen</b>.</li><li>Press <b>Add</b>, then open Breakday from its new icon.</li></ol><p>You’ll connect your wallet once more there, because the app keeps its own memory.</p><button class="pill dark big full" data-x="ok" autofocus>Got it</button>');
+}
+async function tapsOn(): Promise<void> {
+  // Browsers only ask right after a press, so this comes before signing in.
+  const yes = await allowTaps().catch(() => false);
+  if (!yes) { await lookAtTaps(pushKey); refreshView(); say('This device didn’t allow notifications.'); return; }
+  if (!(await signIn())) return;
+  const r = await run('Turning them on.', startTaps);
+  refreshView();
+  if (r.ok) say('Notifications are on. One is on its way to you.');
+}
+let pushKey: string | null = null, refreshApp: (() => void) | null = null;
+startDevice({
+  changed: () => { if (view === 'profile') refreshView(); },
+  newer: refresh => { refreshApp = refresh; $('#newer').innerHTML = '<span>There’s a newer Breakday.</span><button type="button" data-act="newer">Refresh</button>'; },
+  go: to => { location.hash = to; },
+});
+
 /* How it works */
 const TOUR: [string, string][] = [
   ['Pick something worth waiting for', 'Rent, school fees, December. Give it a goal and the day it should open.'],
@@ -816,6 +839,10 @@ document.addEventListener('click', async e => {
   if (act === 'reset') { forgetPrefs(); refreshView(); say('Cleared'); }
   if (act === 'out') leave();
   if (act === 'again') await load();
+  if (act === 'install') await putOnPhone();
+  if (act === 'taps-on') await tapsOn();
+  if (act === 'taps-off') { const r = await run('Turning them off.', stopTaps); refreshView(); if (r.ok) say('Notifications are off on this device'); }
+  if (act === 'newer') { b.setAttribute('disabled', ''); refreshApp?.(); }
   if (act === 'tour') await tour();
   if (act === 'more') { page++; showInsights(); }
   if (act === 'copy') { try { await navigator.clipboard.writeText(store.address!); say('Copied'); } catch { say('Your browser didn’t allow copying. You can select it instead.'); } }
@@ -1324,7 +1351,7 @@ setInterval(() => {
 applyTheme();
 if (serviceOn) {
   api.rates().then(r => { setRates(r); refreshView(); }).catch(() => {});
-  api.features().then(f => { mailOn = f.emails; document.body.classList.toggle('friends', mailOn); redraw(); }).catch(() => {});
+  api.features().then(f => { mailOn = f.emails; document.body.classList.toggle('friends', mailOn); pushKey = f.push ?? null; redraw(); void lookAtTaps(pushKey).then(() => { if (desk === 'in') renewTaps().catch(() => {}); refreshView(); }); }).catch(() => {});
 }
 startLight();
 example();
