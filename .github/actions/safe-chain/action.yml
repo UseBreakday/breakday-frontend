@@ -1,0 +1,16 @@
+name: Malware blocker
+description: Puts Aikido Safe Chain in front of npm, so known malware is refused before it is installed.
+runs:
+  using: composite
+  steps:
+    - name: Install Safe Chain
+      shell: bash
+      # The installer is checked against this fingerprint, and then checks the program it downloads in the same way.
+      run: |
+        file="$RUNNER_TEMP/install-safe-chain.sh"
+        curl -fsSL --retry 3 "https://github.com/AikidoSec/safe-chain/releases/download/$VERSION/install-safe-chain.sh" -o "$file"
+        echo "$SHA256  $file" | sha256sum -c -
+        sh "$file" --ci
+      env:
+        VERSION: 1.5.32
+        SHA256: 9da16bee83aa9210d96f6dd3f85e7580ff1315ac2445c74a0839b2b8fe56ba29
