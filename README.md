@@ -1,7 +1,11 @@
 # Breakday frontend
 
 [![CI](https://github.com/UseBreakday/breakday-frontend/actions/workflows/ci.yml/badge.svg)](https://github.com/UseBreakday/breakday-frontend/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+![Vite 8](https://img.shields.io/badge/Vite-8-646CFF)
+![TypeScript 7](https://img.shields.io/badge/TypeScript-7-3178C6)
+![Stellar Soroban](https://img.shields.io/badge/Stellar-Soroban-7510F7)
+![network Testnet](https://img.shields.io/badge/network-Testnet-007ACC)
+[![license MIT](https://img.shields.io/badge/license-MIT-70A500)](LICENSE)
 
 The web app for Breakday. Put USDC in a vault, choose a day, and it stays shut until then.
 
