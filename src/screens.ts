@@ -3,6 +3,7 @@ import { about, HIDDEN, local, rateFor, rateNote, shown } from './currency';
 import { DAY, count, daysUntil, full, iso, monthStart, plus, short, today, weekStart, withTime } from './dates';
 import { esc } from './dom';
 import { nextTurn, type Plan, type Skip } from './habits';
+import { canInstall, tapState } from './device';
 import { wrappedCard } from './wrapped';
 import { badgeWall, bests, earned, skipCard, unspent, upNext } from './habit-screens';
 import { explorer, WHAT } from './export';
@@ -154,6 +155,16 @@ export function inbox(list: Notice[], s: Scene): string {
 const select = (name: string, options: [string, string][], now: string) => `<select data-pref="${name}">${options.map(([k, t]) => `<option value="${esc(k)}" ${k === now ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
 const toggle = (name: string, on: boolean, title: string, text: string) => `<label class="tog"><span><b>${title}</b><small>${text}</small></span><input type="checkbox" data-pref="${name}" ${on ? 'checked' : ''}></label>`;
 const hour = (n: number) => `${n % 12 || 12} ${n < 12 ? 'am' : 'pm'}`;
+/** What this device can do about notifications, in one sentence and at most one button. */
+function tapCard(s: Scene): string {
+  const t = tapState(), say = {
+    none: 'This browser can’t show them.', install: 'On an iPhone or iPad, add Breakday to your Home Screen first. Then open it from there and come back here.',
+    blocked: 'You’ve blocked them for Breakday. You can allow them again in this browser’s settings.', on: 'On for this device. They never show amounts.', off: 'Off for this device. They never show amounts.',
+  }[t];
+  if (!s.canSignIn && t !== 'install') return '<div class="card set"><h3>Notifications</h3><p class="soft">They work with real vaults. This is the sample.</p></div>';
+  return `<div class="card set"><h3>Notifications</h3><p class="soft">${say}</p>${t === 'on' ? '<button type="button" class="pill soft" data-act="taps-off">Turn off</button>' : t === 'off' ? '<button type="button" class="pill dark" data-act="taps-on">Turn on</button>' : t === 'install' ? '<button type="button" class="pill soft" data-act="install">Show me how</button>' : ''}</div>`;
+}
+const appCard = () => (canInstall() ? '<div class="card set"><h3>Put Breakday on your phone</h3><p class="soft">It gets its own icon, opens full screen, and shows your vaults without internet.</p><button type="button" class="pill dark" data-act="install">Add it</button></div>' : '');
 export function profile(s: Scene, me: Me | null): string {
   const zones = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : [], zone = prefs.timezone, a = s.store.address, q = prefs.notify.quiet, hours = Array.from({ length: 24 }, (_, i) => [String(i), hour(i)] as [string, string]);
   return `<div class="me">${avatar('big')}<div><h1>${esc(firstName()) || 'You'}</h1><p class="lead">${s.signedIn ? 'Saved to your account' : 'Saved on this device'}</p></div></div>
@@ -163,10 +174,11 @@ export function profile(s: Scene, me: Me | null): string {
     <div class="card set"><h3>How it looks</h3><label>Also show amounts in${select('currency', Object.entries(CURRENCIES).map(([k, t]) => [k, k === 'USD' ? 'Dollars only' : `${t} (${k})`]), prefs.currency)}</label>${prefs.currency === 'USD' ? '' : `<p class="fine">${rateFor() ? `$1 is about ${esc(local(10_000_000n))}. ` : ''}${rateNote()} <a class="txt" href="https://www.exchangerate-api.com" target="_blank" rel="noopener">Rates By Exchange Rate API</a></p>`}
       <label>Light or dark${select('theme', [['auto', 'Same as this device'], ['light', 'Light'], ['dark', 'Dark']], prefs.theme)}</label>
       <label>Your time zone${select('timezone', [...new Set([zone, ...zones])].map(z => [z, z.replace(/_/g, ' ')]), zone)}</label>${toggle('hideBalance', prefs.hideBalance, 'Hide amounts', 'Good for buses and busy rooms')}</div>
-    <div class="card set"><h3>Emails to you</h3>${!s.mail ? '<p class="soft">Emails are coming soon. You can choose now, and we’ll follow it when they start.</p>' : s.canSignIn ? (me?.email ? `<p class="soft">${me.emailVerified ? `We write to ${esc(me.email)}.` : `Press the link we sent to ${esc(me.email)} to turn emails on.`}</p>` : '<p class="soft">Off. Add your email to turn them on.</p>') : '<p class="soft">Emails work with real vaults. This is the sample.</p>'}
-      ${toggle('before', prefs.notify.before, 'The day before a vault opens', '')}${toggle('day', prefs.notify.day, 'The day a vault opens', '')}${toggle('messages', prefs.notify.messages, 'When your friend writes', '')}${toggle('plans', prefs.notify.plans, 'When a saving plan is due', '')}
-      ${toggle('quiet', !!q, 'Quiet hours', 'Emails wait until they end')}${q ? `<div class="dates"><label>From${select('quietFrom', hours, String(q.from))}</label><label>Until${select('quietTo', hours, String(q.to))}</label></div>` : ''}
+    <div class="card set"><h3>What to tell you</h3>${!s.mail ? '<p class="soft">Emails are coming soon. You can choose now, and we’ll follow it when they start.</p>' : s.canSignIn ? (me?.email ? `<p class="soft">${me.emailVerified ? `We write to ${esc(me.email)}.` : `Press the link we sent to ${esc(me.email)} to turn emails on.`}</p>` : '<p class="soft">Off. Add your email to turn them on.</p>') : '<p class="soft">Emails work with real vaults. This is the sample.</p>'}
+      ${toggle('before', prefs.notify.before, 'The day before a vault opens', '')}${toggle('day', prefs.notify.day, 'The day a vault opens', '')}${toggle('messages', prefs.notify.messages, 'When your friend writes', '')}${toggle('plans', prefs.notify.plans, 'When a saving plan is due', '')}${toggle('added', prefs.notify.added, 'When someone adds money', 'Notifications only')}
+      ${toggle('quiet', !!q, 'Quiet hours', 'We wait until they end')}${q ? `<div class="dates"><label>From${select('quietFrom', hours, String(q.from))}</label><label>Until${select('quietTo', hours, String(q.to))}</label></div>` : ''}
       ${s.canSignIn && s.mail ? `<button type="button" class="pill soft" data-act="mail">${me?.email ? 'Change or stop emails' : 'Add your email'}</button>` : ''}</div>
+    ${appCard()}${tapCard(s)}
     <div class="card set"><h3>Your wallet</h3>${a ? `<p class="soft addr">${esc(a)}</p><div class="row"><button type="button" class="pill soft" data-act="copy">Copy address</button><a class="pill soft" href="https://stellar.expert/explorer/testnet/account/${esc(a)}" target="_blank" rel="noopener">See it on Stellar</a><button type="button" class="pill soft" data-act="out">Disconnect</button></div>` : '<p class="soft">You’re looking at sample vaults. Nothing here is real.</p><button type="button" class="pill dark" data-act="join">Connect a wallet</button>'}</div>
     <div class="card set"><h3>Your information</h3><p class="soft">We keep your settings, your email, your friends’ names and emails, and their messages. You can erase those any time. What’s on Stellar, like a vault’s name, dates and deposits, is public and stays there for good.</p><div class="row"><a class="pill soft" href="#insights">Save your history</a>${s.signedIn ? '<button type="button" class="pill soft" data-act="erase">Erase what you hold about me</button>' : '<button type="button" class="pill soft" data-act="reset">Clear settings on this device</button>'}</div></div>
     <div class="card set"><h3>Help</h3><div class="row"><button type="button" class="pill soft" data-act="tour">How it works</button><a class="pill soft" href="mailto:hello@usedaybreak.org">Write to us</a><a class="pill soft" href="https://github.com/UseBreakday" target="_blank" rel="noopener">See the code</a></div><p class="soft">Never send anyone your wallet’s secret words, including us.</p></div></div>`;
