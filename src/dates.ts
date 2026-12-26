@@ -48,3 +48,7 @@ export function nextDate(month: number, day: number, gap = 25, now = new Date())
   while (new Date(year, month, day).getTime() - t.getTime() < gap * DAY) year++;
   return new Date(year, month, day);
 }
+
+export const monthStart = (at: Date | number, back = 0): Date => { const d = new Date(at); return new Date(d.getFullYear(), d.getMonth() - back, 1); };
+/** Monday, in the person's own time. */
+export const weekStart = (at: Date | number): Date => { const d = today(new Date(at)); return plus(d, -((d.getDay() + 6) % 7)); };

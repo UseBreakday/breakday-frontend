@@ -41,7 +41,8 @@ export interface Store {
   vaults: Vault[];
   refresh(): Promise<void>;
   create(v: NewVault): Promise<number>;
-  deposit(id: number, amount: bigint): Promise<void>;
+  /** Answers with Stellar's id for it, or nothing in the sample. */
+  deposit(id: number, amount: bigint): Promise<string>;
   askEarly(id: number): Promise<void>;
   cancelEarly(id: number): Promise<void>;
   open(id: number): Promise<bigint>;

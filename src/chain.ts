@@ -92,6 +92,8 @@ export class ChainStore implements Store {
     throw new Shown('We’re not sure that went through yet. Wait a minute and refresh before you try again.');
   }
 
+  /** Stellar's id for the last thing that was confirmed. */
+  private last = '';
   private async call<T>(method: string, ...args: xdr.ScVal[]): Promise<T> {
     const source = await this.server.getAccount(this.address);
     const tx = this.builder(source).addOperation(new Contract(config.contractId).call(method, this.me, ...args)).setTimeout(60).build();
@@ -102,6 +104,7 @@ export class ChainStore implements Store {
       this.builder(await this.server.getAccount(this.address)).addOperation(new Contract(config.contractId).call(method, this.me, ...args)).setTimeout(60).build(),
     ) : rpc.assembleTransaction(tx, sim).build();
     const done = await this.send(ready);
+    this.last = done.txHash;
     return (done.returnValue ? scValToNative(done.returnValue) : undefined) as T;
   }
 
@@ -145,7 +148,9 @@ export class ChainStore implements Store {
   }
   async deposit(id: number, amount: bigint) {
     await this.call('deposit', nativeToScVal(id, { type: 'u32' }), nativeToScVal(amount, { type: 'i128' }));
+    const tx = this.last;
     await this.refresh();
+    return tx;
   }
   async askEarly(id: number) { await this.call('ask_early', nativeToScVal(id, { type: 'u32' })); await this.refresh(); }
   async cancelEarly(id: number) { await this.call('cancel_early', nativeToScVal(id, { type: 'u32' })); await this.refresh(); }

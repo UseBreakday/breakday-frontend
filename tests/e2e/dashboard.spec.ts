@@ -49,6 +49,8 @@ test('the dashboard adds up, filters, sorts and hides amounts', async ({ page })
   await expect(v.locator('.v h2')).toHaveText(['New laptop', 'Rent', 'School fees', 'December']);
   await v.getByRole('button', { name: 'Hide amounts' }).click();
   await expect(v).not.toContainText(/[$₦]\d/);
+  for (const page2 of ['vault-0', 'notices', 'insights']) { await page.goto(`/#${page2}`); await expect(page.locator('main > section:not([hidden])')).not.toContainText(/(went into|says|growing by|Today: |: )\$\d/); }
+  await page.goto('/#vaults');
   await page.reload();
   await expect(v.locator('h1')).toHaveText('••••');
 });

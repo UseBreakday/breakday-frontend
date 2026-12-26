@@ -1,15 +1,17 @@
 import type { Me } from './api';
 import { about, HIDDEN, local, rateFor, rateNote, shown } from './currency';
-import { DAY, count, daysUntil, full, iso, plus, short, today, withTime } from './dates';
+import { DAY, count, daysUntil, full, iso, monthStart, plus, short, today, weekStart, withTime } from './dates';
 import { esc } from './dom';
+import { nextTurn, type Plan, type Skip } from './habits';
+import { badgeWall, bests, earned, skipCard, unspent, upNext } from './habit-screens';
 import { explorer, WHAT } from './export';
 import { badge } from './icons';
 import { dollars, perWeek, units, usd } from './money';
 import { CURRENCIES, prefs } from './prefs';
-import { between, buckets, consistency, deposits, finish, growth, monthStart, opensAt, pace, pick, sum, weekStart, weekStreak, type Filter, type Moment, type Sort } from './stats';
+import { between, buckets, consistency, deposits, finish, growth, opensAt, pace, pick, sum, weekStreak, type Filter, type Moment, type Sort } from './stats';
 import type { Store, Vault } from './types';
 
-export interface Scene { store: Store; moments: Moment[] | null; partial: boolean; signedIn: boolean; canSignIn: boolean; mail: boolean; ready(v: Vault): boolean }
+export interface Scene { store: Store; moments: Moment[] | null; partial: boolean; signedIn: boolean; canSignIn: boolean; mail: boolean; plans: Plan[]; skips: Skip[]; ready(v: Vault): boolean }
 const left = (v: Vault) => (v.target > v.saved ? v.target - v.saved : 0n);
 const nameOf = (s: Scene) => (id: number) => s.store.vaults.find(v => v.id === id)?.name ?? 'A vault';
 export const firstName = (): string => prefs.displayName.trim();
@@ -49,11 +51,12 @@ export function dashboard(s: Scene, filter: Filter, sort: Sort, card: (v: Vault,
   const track = going.map(v => { const f = finish(v), by = f && f.getTime() <= v.openAt; return `<div>${badge(v.kind, 'sm')}<b>${esc(v.name)}</b>${standing(v, false)}<span>${left(v) ? `${prefs.hideBalance ? HIDDEN : usd(perWeek(left(v), daysUntil(v.openAt)))} a week${f ? `<small>${by ? 'At your pace, done by' : 'At your pace, done in'} ${by ? short(f) : f.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</small>` : ''}` : 'Nothing more needed'}</span></div>`; }).join('');
   const recent = s.moments?.slice(-5).toReversed() ?? [];
   return `<div class="hi"><span>${hello}</span>${eye()}</div><h1>${shown(locked)}</h1><p class="lead">locked away${store.sample ? ' in sample vaults' : ''}${est ? `, ${est}` : ''}</p>
-    <div class="row go"><button type="button" class="pill dark big" data-act="quick" ${open.length ? '' : 'disabled'}>Add money</button><a class="pill card2 big" href="#new">Start a vault</a></div>
+    <div class="row go"><button type="button" class="pill dark big" data-act="quick" ${open.length ? '' : 'disabled'}>Add money</button><a class="pill card2 big" href="#new">Start a vault</a>${open.length && (store.sample || s.signedIn) ? '<button type="button" class="pill card2 big" data-act="skip">I didn’t spend it</button>' : ''}</div>${unspent(s.skips)}
     ${store.vaults.length ? strip : ''}${s.moments ? (deposits(s.moments).length ? '<div class="card chart"><div class="top"><h3>What you’ve put in</h3><a class="txt" href="#insights">See more</a></div><div class="plot" data-plot="growth" tabindex="0"></div></div>' : '') : s.canSignIn && store.vaults.length ? SIGN('how your savings grow') : ''}
     ${store.vaults.length ? `<div class="tools"><div class="chips" role="group" aria-label="Which vaults to show">${FILTERS.map(([k, t]) => `<button type="button" data-filter="${k}" aria-pressed="${k === filter}">${t}</button>`).join('')}</div><label class="sort"><span>Sort by</span><select data-sort>${SORTS.map(([k, t]) => `<option value="${k}" ${k === sort ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>` : ''}
     <div class="grid">${list.length ? list.map((v, i) => card(v, !i)).join('') : store.vaults.length ? '<div class="empty"><h2>None here.</h2><p>No vaults match this. Try “All”.</p></div>' : '<div class="empty"><h2>Nothing locked yet.</h2><p>Pick something you’re waiting for, choose the day, and put the first few dollars in.</p></div>'}<a class="v add" href="#new"><svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24"/><path d="M26 16v20M16 26h20"/></svg>Start a vault</a></div>
-    ${track ? `<h2 class="sec">To stay on track</h2><div class="list pacing">${track}</div>` : ''}
+    <div class="nudge"><a href="#ideas"><b>Need an idea?</b><span>Challenges and ready-made plans</span></a><a href="#coach"><b>Not sure how much?</b><span>Ask the savings coach</span></a></div>
+    ${upNext(s, s.plans)}${track ? `<h2 class="sec">To stay on track</h2><div class="list pacing">${track}</div>` : ''}
     ${recent.length ? `<div class="top sec"><h2>Lately</h2><a class="txt" href="#insights">See everything</a></div><div class="list log">${recent.map(m => row(m, nameOf(s)(m.vaultId))).join('')}</div>` : ''}${RATES()}`;
 }
 
@@ -92,7 +95,9 @@ export function insights(s: Scene, range: Range, custom: [number, number], page:
     <div class="strip"><div><span>Put in</span><b>${shown(total)}</b><small>${count(paid.length, 'time')}</small></div><div><span>Usually</span><b>${paid.length ? shown(total / BigInt(paid.length)) : 'None'}</b><small>each time, on average</small></div><div><span>Vaults opened</span><b>${done}</b><small>${asked ? `Asked early ${count(asked, 'time')}${cancelled ? `, changed your mind ${count(cancelled, 'time')}` : ''}` : 'Never asked early'}</small></div><div><span>Consistency</span><b>${kept === null ? 'None' : `${kept}%`}</b><small>of recent weeks had a deposit</small></div></div>
     ${paid.length ? `<div class="two"><div class="card chart"><h3>Total put in</h3><div class="plot" data-plot="growth" tabindex="0"></div></div><div class="card chart"><h3>${to - from <= 31 * DAY ? 'Day by day' : to - from <= 190 * DAY ? 'Week by week' : 'Month by month'}</h3><div class="plot" data-plot="bars" tabindex="0"></div></div></div>` : '<div class="card"><h3>Nothing in these dates</h3><p class="soft">Try a longer time.</p></div>'}
     <div class="two"><div class="card"><h3>Which days you save</h3>${heat(all)}</div><div class="card"><h3>Where it went</h3>${by.length ? `<div class="share">${by.map(({ v, n }) => `<div><span>${esc(v.name)}</span><b>${shown(n)}</b><i style="width:${Math.max(1.5, dollars(n) / most * 100)}%"></i></div>`).join('')}</div>` : '<p class="soft">Nothing in these dates.</p>'}</div></div>
+    <div class="two">${skipCard(s.skips, from, to)}${bests(all)}</div>
     <div class="card say2"><p>${lastMonth ? `You’ve put in <b>${shown(thisMonth)}</b> this month. Last month it was <b>${shown(lastMonth)}</b>${diff === 0n ? ', exactly the same' : ''}.` : `You’ve put in <b>${shown(thisMonth)}</b> so far this month.`}</p>${ahead ? `<p>If you keep going at the speed of the last ${since >= 90 ? 'three months' : 'few weeks'}, you’d put in about <b>${shown(ahead)}</b> over the next year.</p>` : ''}</div>
+    ${badgeWall(earned(s, s.skips))}
     <div class="top sec"><h2>Everything that happened</h2><div class="row"><button type="button" class="pill card2" data-act="csv" ${rows.length ? '' : 'disabled'}>Save as CSV</button><button type="button" class="pill card2" data-act="pdf" ${rows.length ? '' : 'disabled'}>Save as PDF</button></div></div>
     ${rows.length ? `<div class="list log">${rows.slice(0, page * each).map(m => row(m, nameOf(s)(m.vaultId))).join('')}</div>${rows.length > page * each ? '<button type="button" class="pill card2 big full" data-act="more">Show more</button>' : ''}` : ''}${RATES()}`;
 }
@@ -128,6 +133,11 @@ export function notices(s: Scene, letters: Letter[], now = Date.now()): Notice[]
     if (m.type === 'opened') add(v, m.at, `You opened ${q}. ${m.amount === null ? 'The money' : money(m.amount)} went back to your wallet.`);
     if (m.type === 'early_cancelled') add(v, m.at, `You kept ${q} shut.`);
   }
+  for (const p of s.plans) {
+    const v = find(p.vaultId), next = nextTurn(p, s.moments ?? [], now);
+    if (!v || v.closed || s.ready(v) || p.paused || next.at > today(new Date(now))) continue;
+    add(v, next.at.getTime(), `Your plan says ${shown(next.amount)} for “${v.name}”.${s.store.wallet < next.amount ? ' Your wallet doesn’t have enough for it yet.' : ''}`);
+  }
   for (const l of letters) add(find(l.vaultId), l.at, `${l.from} wrote: “${l.text}”`);
   return list.toSorted((a, b) => b.at - a.at).slice(0, 60);
 }
@@ -151,7 +161,7 @@ export function profile(s: Scene, me: Me | null): string {
       <label>Light or dark${select('theme', [['auto', 'Same as this device'], ['light', 'Light'], ['dark', 'Dark']], prefs.theme)}</label>
       <label>Your time zone${select('timezone', [...new Set([zone, ...zones])].map(z => [z, z.replace(/_/g, ' ')]), zone)}</label>${toggle('hideBalance', prefs.hideBalance, 'Hide amounts', 'Good for buses and busy rooms')}</div>
     <div class="card set"><h3>Emails to you</h3>${!s.mail ? '<p class="soft">Emails are coming soon. You can choose now, and we’ll follow it when they start.</p>' : s.canSignIn ? (me?.email ? `<p class="soft">${me.emailVerified ? `We write to ${esc(me.email)}.` : `Press the link we sent to ${esc(me.email)} to turn emails on.`}</p>` : '<p class="soft">Off. Add your email to turn them on.</p>') : '<p class="soft">Emails work with real vaults. This is the sample.</p>'}
-      ${toggle('before', prefs.notify.before, 'The day before a vault opens', '')}${toggle('day', prefs.notify.day, 'The day a vault opens', '')}${toggle('messages', prefs.notify.messages, 'When your friend writes', '')}
+      ${toggle('before', prefs.notify.before, 'The day before a vault opens', '')}${toggle('day', prefs.notify.day, 'The day a vault opens', '')}${toggle('messages', prefs.notify.messages, 'When your friend writes', '')}${toggle('plans', prefs.notify.plans, 'When a saving plan is due', '')}
       ${toggle('quiet', !!q, 'Quiet hours', 'Emails wait until they end')}${q ? `<div class="dates"><label>From${select('quietFrom', hours, String(q.from))}</label><label>Until${select('quietTo', hours, String(q.to))}</label></div>` : ''}
       ${s.canSignIn && s.mail ? `<button type="button" class="pill soft" data-act="mail">${me?.email ? 'Change or stop emails' : 'Add your email'}</button>` : ''}</div>
     <div class="card set"><h3>Your wallet</h3>${a ? `<p class="soft addr">${esc(a)}</p><div class="row"><button type="button" class="pill soft" data-act="copy">Copy address</button><a class="pill soft" href="https://stellar.expert/explorer/testnet/account/${esc(a)}" target="_blank" rel="noopener">See it on Stellar</a><button type="button" class="pill soft" data-act="out">Disconnect</button></div>` : '<p class="soft">You’re looking at sample vaults. Nothing here is real.</p><button type="button" class="pill dark" data-act="join">Connect a wallet</button>'}</div>

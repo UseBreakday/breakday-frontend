@@ -1,5 +1,6 @@
 import { config } from './config';
 import type { Rates } from './currency';
+import type { Category, Plan, Skip } from './habits';
 import type { Prefs } from './prefs';
 import type { Moment as Happened } from './stats';
 import { Shown } from './types';
@@ -44,6 +45,11 @@ export const api = {
   history: async (id: number) => (await call<{ items: Moment[] }>('GET', `/vaults/${id}/history`)).items,
   settings: async () => (await call<{ settings: Prefs | null }>('GET', '/me/settings')).settings,
   saveSettings: (p: Prefs) => call<void>('PUT', '/me/settings', p),
+  plans: async () => (await call<{ plans: (Omit<Plan, 'amount' | 'step'> & { amount: string; step: string })[] }>('GET', '/plans')).plans.map(p => ({ ...p, amount: BigInt(p.amount), step: BigInt(p.step) })),
+  savePlan: ({ vaultId, ...p }: Plan) => call<void>('PUT', `/vaults/${vaultId}/plan`, { ...p, amount: p.amount.toString(), step: p.step.toString() }),
+  dropPlan: (id: number) => call<void>('DELETE', `/vaults/${id}/plan`),
+  skips: async (): Promise<Skip[]> => (await call<{ items: { category: Category; vaultId: number; amount: string; at: number }[] }>('GET', '/skips')).items.map(x => ({ category: x.category, vaultId: x.vaultId, amount: BigInt(x.amount), at: x.at * 1000 })),
+  skip: (txHash: string, category: Category) => call<void>('POST', '/skips', { txHash, category }),
   features: () => call<{ emails: boolean }>('GET', '/features'),
   rates: () => call<Rates>('GET', '/rates'),
   async activity(): Promise<{ moments: Happened[]; partial: boolean }> {
