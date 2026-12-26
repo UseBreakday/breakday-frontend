@@ -36,7 +36,7 @@ test('someone signed in invites a friend, then removes them', async ({ page }) =
     if (path === 'GET /vaults') return { json: { vaults: [{ id: 0, friend }] } };
     if (path === 'GET /vaults/0/messages') return { json: { messages: [{ text: '<img src=x>', at: now(), from: 'Tobi' }] } };
     if (path === 'GET /vaults/0/history') return { json: { items: [{ type: 'deposited', amount: '250000000', at: now(), txHash: 'x' }, { type: 'created', amount: null, at: now(), txHash: 'x' }], nextCursor: null } };
-    if (path === 'PUT /vaults/0/friend') { friend = { firstName: 'Tobi', status: 'invited' }; return {}; }
+    if (path === 'PUT /vaults/0/friend') { friend = { firstName: 'Tobi', status: 'invited', shareProgress: false, shareAmount: false, alerts: true, link: null }; return {}; }
     if (path === 'DELETE /vaults/0/friend') { friend = null; return {}; }
   });
   await realVault(page);
@@ -44,6 +44,7 @@ test('someone signed in invites a friend, then removes them', async ({ page }) =
   await expect(page.locator('#vault-side')).toContainText('Put in $25');
   await expect(page.locator('.notes')).toContainText('<img src=x>');
   await page.getByRole('button', { name: 'Choose a friend' }).click();
+  await page.getByRole('button', { name: 'Invite by email' }).click();
   await page.getByLabel('Their first name').fill('Tobi');
   await page.getByRole('button', { name: 'Send the invitation' }).click();
   await expect(page.getByRole('alert')).toHaveText('Check their email address.');
@@ -112,7 +113,7 @@ test('a sign-in request that isn’t one never reaches the wallet', async ({ pag
 test('a friend says yes, writes, and can stop', async ({ page }) => {
   let status = 'invited';
   await service(page, path => {
-    if (path === `GET /friend/${TOKEN}`) return { json: { status, friendFirstName: 'Tobi', vault: { name: 'Rent', openAt: now() + 60 * DAY, earlyAt: now() + 2 * DAY, state: 'asked' } } };
+    if (path === `GET /friend/${TOKEN}`) return { json: { status, friendFirstName: 'Tobi', alerts: true, vault: { name: 'Rent', progress: null, amount: null, openAt: now() + 60 * DAY, earlyAt: now() + 2 * DAY, state: 'asked' } } };
     if (path.endsWith('/accept')) { status = 'accepted'; return {}; }
     if (path.endsWith('/messages') || path.endsWith('/stop')) return {};
   });

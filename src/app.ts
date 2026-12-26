@@ -1,5 +1,5 @@
 import './style.css';
-import { api, serviceOn, SignedOut, type Friend, type Me, type Moment, type Note, type Visit } from './api';
+import { api, serviceOn, SignedOut, type InGroup, type Friend, type Me, type Moment, type Note, type Visit } from './api';
 import { DAY, count, daysUntil, fromIso, full, iso, nextDate, plus, short, today, untilText, withTime } from './dates';
 import { $, ask, calm, clamp, esc, hold, phone, say } from './dom';
 import { planned, scrub, showHome, startHome } from './home';
@@ -10,6 +10,8 @@ import { CATEGORIES, everyText, again, IDEAS, nextTurn, type Category, type Hope
 import { advicePanel, coachPage, coachStart, earned, ideasPage, medal, planCard, planForm } from './habit-screens';
 import { badge } from './icons';
 import type { Every } from './schedule';
+import { bigOf, picture, stories, yearOf } from './wrapped';
+import { CHEERS, groupPage, groupsPage, joinPage, myFields, planFields, shareBox, type Cheer, type Group, type GroupPlan, type Member, type Preview } from './together';
 import { BASE, hang, lead, lens, nudge, now, repaint, startLight, want, type Look } from './light';
 import { dollars, parseUsd, perWeek, units, usd } from './money';
 import { applyTheme, clean, forgetPrefs, onChange, prefs, setPrefs, type Prefs } from './prefs';
@@ -152,11 +154,12 @@ async function recall(): Promise<void> {
     letters = wrote;
     plans = kept;
     skips = resisted;
+    if (view === 'groups' || view === 'group') void fetchGroups();
     redraw();
     void celebrate();
   } catch { /* what we had stays on screen */ }
 }
-function forget(to: Desk): void { activity = null; letters = []; plans = []; skips = []; onChange(null); me = null; friends = new Map(); extras.clear(); desk = serviceOn ? to : 'off'; }
+function forget(to: Desk): void { groups = null; activity = null; letters = []; plans = []; skips = []; onChange(null); me = null; friends = new Map(); extras.clear(); desk = serviceOn ? to : 'off'; }
 /** Shows new answers, unless someone is in the middle of typing or holding. */
 const redraw = () => { if (view === 'vault' && loaded && !busy && document.activeElement?.id !== 'v-amt') vault(); else refreshView(); };
 /** Redraws a page of facts without moving it, unless someone is using a field on it. */
@@ -165,6 +168,9 @@ function refreshView(): void {
   if ($<HTMLDialogElement>('#sheet').open || (document.activeElement as HTMLElement | null)?.closest('main :is(input,select)')) return;
   if (view === 'vaults') list();
   if (view === 'insights') showInsights();
+  if (view === 'groups' || view === 'group') showGroups();
+  if (view === 'friend' && link?.kind === 'join') guest();
+  if (view === 'wrapped') tell();
   if (view === 'notices') $('#v-notices').innerHTML = inbox(notices(scene(), letters), scene());
   if (view === 'profile') $('#v-profile').innerHTML = profile(scene(), me);
 }
@@ -217,10 +223,28 @@ async function signIn(): Promise<boolean> {
 }
 const field = (name: string) => $<HTMLInputElement>(`#sheet [name=${name}]`);
 const goodEmail = (name: string) => field(name).value.trim() !== '' && field(name).validity.valid;
+const FRIEND_ASK = (v: Vault) => `I’m saving for “${v.name}” on Breakday and locked it until ${full(v.openAt)}. Will you be my one friend, so I don’t open it early? You can’t see or touch the money.`;
+const offer = (title: string, text: string, link: string, message: string) => ask(`<h2>${title}</h2><p>${text}</p>${shareBox(link, message)}<button class="pill soft big full" style="margin-top:10px" data-x="ok">Done</button>`);
+async function friendLink(v: Vault): Promise<void> {
+  const input = { firstName: '', ownerName: '' };
+  const choice = await ask(`<h2>Make a link</h2><div class="form"><label>Their first name<input class="type" name="friend" maxlength="40" autocomplete="off"></label><label>Your first name, so they know who it is<input class="type" name="me" maxlength="40" autocomplete="given-name" value="${esc(prefs.displayName)}"></label></div><p role="alert"></p><div class="st"><button class="pill dark big full" data-x="make">Make the link</button><button class="pill soft big full" data-x="no">Not now</button></div>`, pressed => {
+    if (pressed !== 'make') return null;
+    Object.assign(input, { firstName: field('friend').value.trim(), ownerName: field('me').value.trim() });
+    return !input.firstName ? 'What’s their first name?' : !input.ownerName ? 'Add your first name, so they know it’s you.' : null;
+  });
+  if (choice !== 'make') return;
+  const r = await run('Making your link.', () => api.inviteLink(v.id, input));
+  if (!r.ok) return;
+  await meet();
+  await offer(`Send it to ${esc(input.firstName)}`, 'Only send it to them. Whoever opens it can answer.', `friend-${r.value}`, FRIEND_ASK(v));
+}
 async function chooseFriend(v: Vault): Promise<void> {
   const had = friends.has(v.id);
   if (!(await signIn())) return;
   if (!had && friends.has(v.id)) return;
+  const way = await ask(`<h2>Bring one friend</h2><p>Pick someone you’d listen to. They’re only in if they say yes, and they can never touch the money.</p><div class="st"><button class="pill dark big full" data-x="link" autofocus>Send a link on WhatsApp</button><button class="pill soft big full" data-x="email">Invite by email</button><button class="pill soft big full" data-x="no">Not now</button></div><small>With email, we tell them if you ask to open early. With a link, they can ask for that themselves.</small>`);
+  if (way === 'link') return friendLink(v);
+  if (way !== 'email') return;
   const input = { firstName: '', email: '', ownerName: '' };
   const choice = await ask(`<h2>Bring one friend</h2><p>Pick someone you’d listen to. They get one email asking if they agree, and nothing more unless they say yes.</p><div class="form"><label>Their first name<input class="type" name="friend" maxlength="40" autocomplete="off"></label><label>Their email<input class="type" name="email" type="email" maxlength="254" autocomplete="off"></label><label>Your first name, so they know who it is<input class="type" name="me" maxlength="40" autocomplete="given-name"></label></div><p role="alert"></p><div class="st"><button class="pill dark big full" data-x="send">Send the invitation</button><button class="pill soft big full" data-x="no">Not now</button></div><small>They’ll see this vault’s name and dates, but never how much is in it. We keep names and emails encrypted.</small>`, pressed => {
     if (pressed !== 'send') return null;
@@ -267,7 +291,10 @@ function friendCard(v: Vault): string {
   if (desk === 'down') return '<div class="card"><h3>Your one friend</h3><p class="soft">We can’t reach our message service right now. Your vault works as usual.</p><button class="pill soft" data-do="meet">Try again</button></div>';
   if (!f && !mailOn) return '';
   if (!f) return `<div class="card"><h3>Bring one friend</h3><p class="soft">If you ask to open this early, they hear straight away. They can write to you, but never touch the money.</p>${said}<button class="pill soft" data-do="friend">${desk === 'in' ? 'Choose a friend' : 'Sign in to choose a friend'}</button></div>`;
-  return `<div class="card"><h3>${esc(f.firstName)}</h3><p class="soft">${STANDING[f.status](esc(f.firstName))}</p>${said}<div class="row"><button class="pill soft" data-do="friend">Choose someone else</button><button class="pill soft" data-do="unfriend">Remove</button></div></div>`;
+  const on = f.status === 'accepted' || f.status === 'invited', name = esc(f.firstName);
+  const status = f.link ? `Send ${name} your link. They’ll only be your friend here if they say yes.` : f.status === 'accepted' && !f.alerts ? `${name} said yes. They haven’t asked for emails, so tell them yourself if you ask to open it early.` : STANDING[f.status](name);
+  const sharing = on ? `<label class="tog"><span><b>Show my progress</b><small>${name} sees how close you are, as a percentage</small></span><input type="checkbox" data-share="progress" ${f.shareProgress ? 'checked' : ''}></label><label class="tog"><span><b>Show the amount</b><small>${name} sees how much is in this vault</small></span><input type="checkbox" data-share="amount" ${f.shareAmount ? 'checked' : ''}></label>` : '';
+  return `<div class="card"><h3>${name}</h3><p class="soft">${status}</p>${said}${sharing}<div class="row">${f.link ? '<button class="pill dark" data-do="relink">Share the link</button>' : ''}<button class="pill soft" data-do="friend">Choose someone else</button><button class="pill soft" data-do="unfriend">Remove</button></div></div>`;
 }
 const MOMENTS: Record<string, string> = { created: 'Started', deposited: 'Put in', early_asked: 'Asked to open early', early_cancelled: 'Kept it shut', opened: 'Opened' };
 
@@ -360,6 +387,7 @@ $('#sheet').addEventListener('change', e => { const row = document.querySelector
 /** The sample comes with a plan and a few things not bought, made from its own deposits. */
 function example(): void {
   shownBadges = null;
+  groups = null;
   if (!(store instanceof SampleStore)) { plans = []; skips = []; return; }
   plans = [{ vaultId: 0, amount: units(25), step: 0n, every: 'week', gap: 1, starts: iso(plus(today(), -45)), paused: false }];
   const at = (vaultId: number, n: number, category: Category): Skip => { const x = store.vaults[vaultId]!.log![n]!; return { vaultId, category, amount: x.amount, at: x.at }; };
@@ -423,6 +451,127 @@ function startIdea(id: string): void {
   location.hash = '#new';
 }
 
+/* Groups */
+let groups: Group[] | null = null, invite: Preview | null = null;
+const JOIN = 'breakday-join';
+const waitingJoin = (): string | null => { try { const t = localStorage.getItem(JOIN); localStorage.removeItem(JOIN); return t && /^[\w-]{32}$/.test(t) ? t : null; } catch { return null; } };
+/** The sample's group, so people can look before they join a real one. */
+const demoGroup = (): Group => ({ id: '00000000-0000-4000-8000-000000000001', name: 'Family December', cover: 3, target: units(1200), deadline: iso(plus(today(), 200)), mine: true, link: null, saved: units(730),
+  members: [{ id: 'a', name: prefs.displayName || 'You', me: true, saved: store.vaults[3]?.saved ?? 0n, vaultId: 3, showAmount: false }, { id: 'b', name: 'Tobi', me: false, saved: units(310), vaultId: null, showAmount: true }, { id: 'c', name: 'Kemi', me: false, saved: null, vaultId: null, showAmount: false }],
+  reactions: [{ from: 'b', to: 'a', kind: 'fire', at: Date.now() - 2 * DAY }], milestones: [{ percent: 25, at: Date.now() - 30 * DAY }, { percent: 50, at: Date.now() - 6 * DAY }] });
+const theGroup = () => groups?.find(g => `#group-${g.id}` === location.hash);
+async function fetchGroups(): Promise<void> {
+  if (store.sample) { groups ??= [demoGroup()]; showGroups(); return; }
+  if (desk !== 'in') return;
+  const mine = store.address;
+  try { const next = await api.groups(); if (mine === store.address) { groups = next; showGroups(); } } catch (error) { if (!groups) say(error instanceof Shown ? error.message : 'We couldn’t get your groups.'); }
+}
+function showGroups(): void {
+  if (view === 'groups') $('#v-groups').innerHTML = groupsPage(scene(), groups);
+  if (view !== 'group') return;
+  const g = theGroup();
+  if (g) $('#v-group').innerHTML = groupPage(g);
+  else if (loaded && store.sample) $('#v-group').innerHTML = '<h1>Your group</h1><p class="lead">Connect the wallet you joined with to see it.</p><div class="row go"><a class="pill card2 big" href="#groups">Look at a sample group</a></div>';
+  else if (loaded && groups && desk === 'in') location.hash = '#groups';
+  else $('#v-group').innerHTML = groupsPage(scene(), null);
+}
+const NOT_HERE = 'This is the sample. Connect a wallet to do it for real.';
+/** Reads the parts of a group form that are on screen. Answers with a problem, or fills `into`. */
+function readGroup(into: { plan?: GroupPlan; me?: InGroup }): string | null {
+  const get = (n: string) => document.querySelector<HTMLInputElement>(`#sheet [name=${n}]`);
+  if (get('gname')) {
+    const target = parseUsd(get('gtarget')!.value), day = fromIso(get('gday')!.value), name = get('gname')!.value.trim();
+    if (!name) return 'Give the group a name.';
+    if (!target || target > MOST * 10n) return 'Type the goal, like 1,000.';
+    if (!day || day <= today()) return 'Pick a day in the future.';
+    into.plan = { name, target, deadline: iso(day), cover: Number(document.querySelector<HTMLInputElement>('#sheet [name=cover]:checked')?.value ?? 0) };
+  }
+  if (get('dname')) {
+    const displayName = get('dname')!.value.trim();
+    if (!displayName) return 'Add your name, so they know who you are.';
+    into.me = { displayName, vaultId: Number(get('gvault')!.value), showAmount: get('gshow')!.checked };
+  }
+  return null;
+}
+const buttons = (yes: string) => `<p role="alert"></p><div class="st"><button class="pill dark big full" data-x="yes">${yes}</button><button class="pill soft big full" data-x="no">Not now</button></div>`;
+async function groupForm(title: string, text: string, fields: string, yes: string): Promise<{ plan?: GroupPlan; me?: InGroup } | null> {
+  const got: { plan?: GroupPlan; me?: InGroup } = {};
+  return (await ask(`<h2>${title}</h2>${text && `<p>${text}</p>`}<div class="form">${fields}</div>${buttons(yes)}`, x => (x === 'yes' ? readGroup(got) : null))) === 'yes' ? got : null;
+}
+const openVaults = () => store.vaults.some(v => !v.closed);
+async function newGroup(): Promise<void> {
+  if (store.sample) return say(NOT_HERE);
+  if (!openVaults()) return say('Start a vault first. A group adds up everyone’s own vaults.', 5000);
+  const f = await groupForm('Start a group', '', planFields() + myFields(scene()), 'Start it');
+  if (!f?.plan || !f.me) return;
+  const r = await run('Starting your group.', () => api.startGroup(f.plan!, f.me!));
+  if (!r.ok) return;
+  await fetchGroups();
+  location.hash = `#group-${r.value}`;
+}
+const groupAsk = (g: Group) => `Let’s save for “${g.name}” together on Breakday. Everyone keeps their own money.`;
+async function groupAct(act: string): Promise<void> {
+  const g = theGroup();
+  if (!g) return;
+  const me = g.members.find(m => m.me);
+  if (act === 'group-add' && me?.vaultId !== null && me) return quick({ into: me.vaultId });
+  if (store.sample) return say(NOT_HERE);
+  const done = async (job: Promise<{ ok: boolean }>, text: string) => { if ((await job).ok) { await fetchGroups(); say(text); } };
+  if (act === 'group-invite' && g.link) {
+    const x = await ask(`<h2>Invite people</h2><p>Anyone with this link can join, up to 20 people. If it reaches the wrong person, stop it and you’ll get a new one.</p>${shareBox(`join-${g.link}`, groupAsk(g))}<button class="pill soft big full" style="margin-top:10px" data-x="new">Stop this link</button>`);
+    if (x === 'new') await done(run('Making a new link.', () => api.newGroupLink(g.id)), 'The old link has stopped working');
+  }
+  if (act === 'group-me') { if (!openVaults()) return say('Start a new vault first.'); const f = await groupForm('Your settings', '', myFields(scene(), me as Member), 'Save'); if (f?.me) await done(run('Saving.', () => api.groupMe(g.id, f.me!)), 'Saved'); }
+  if (act === 'group-edit') { const f = await groupForm('Change the goal', 'Everyone in the group will see it.', planFields(g), 'Save'); if (f?.plan) await done(run('Saving.', () => api.editGroup(g.id, f.plan!)), 'Saved'); }
+  if (act === 'group-leave') {
+    const x = await ask(`<h2>Leave “${esc(g.name)}”?</h2><p>Your vault and your money stay exactly as they are.${g.members.length === 1 ? ' You’re the only one here, so the group will be gone.' : g.mine ? ' The group passes to whoever joined next.' : ''}</p><div class="st"><button class="pill dark big full" data-x="no" autofocus>Stay</button><button class="pill soft big full" data-x="yes">Leave</button></div>`);
+    if (x === 'yes' && (await run('Leaving.', () => api.leaveGroup(g.id))).ok) { groups = groups!.filter(y => y.id !== g.id); location.hash = '#groups'; say('You’ve left the group'); }
+  }
+}
+const joinStep = () => (store.sample ? 'wallet' : desk !== 'in' ? 'sign' : !openVaults() ? 'vault' : 'ready');
+async function joining(token: string): Promise<void> {
+  if (store.sample && !(await join())) return;
+  if (!(await signIn())) return guest();
+  if (!openVaults()) { try { localStorage.setItem(JOIN, token); } catch { /* private mode */ } draft = blank(true); location.hash = '#new'; return; }
+  const f = await groupForm('Join the group', 'They’ll see your name. They only see your amount if you show it.', myFields(scene()), 'Join');
+  if (!f?.me) return guest();
+  const r = await run('Joining.', () => api.joinGroup(token, f.me!));
+  if (r.ok) { groups = null; location.hash = `#group-${r.value}`; }
+}
+
+/* Wrapped */
+let story = 0, turning = 0, mask = false;
+function tell(): void {
+  clearTimeout(turning);
+  const s = scene(), year = yearOf(s), all = loaded ? stories(s, skips, year) : [], card2 = all[story];
+  $('#wrap-bars').innerHTML = all.map((_, i) => `<i class="${i < story ? 'past' : i === story ? 'now' : ''}"></i>`).join('');
+  place($('#wrap-mid'), 0.08, $('#sky-wrapped'));
+  if (!card2) {
+    lead({ R: 0.3, cy: 0.08, glow: 0.3 }, 4);
+    $('#wrap-mid').innerHTML = '<b class="s">Not yet</b><span>Your year shows here after your first deposit.</span>';
+    $('#wrap-low').innerHTML = `${!store.sample && desk !== 'in' && desk !== 'off' ? '<button type="button" class="pill white big" data-act="sign">Sign in to see it</button>' : ''}<a class="pill glass big" href="#vaults">Your vaults</a>`;
+    return;
+  }
+  const hide = mask || prefs.hideBalance;
+  lead({ cy: 0.08, ...card2.look, R: phone() ? 0.4 : 0.3 }, 3);
+  $('#wrap-mid').innerHTML = `<span>${esc(card2.small)}</span><b class="s">${esc(bigOf(card2, hide))}</b><span>${esc(card2.under)}</span>`;
+  $('#wrap-low').innerHTML = `<div class="row"><button type="button" class="pill white big" data-act="wrap-share">Share this card</button><button type="button" class="pill glass big" data-act="wrap-hide" aria-pressed="${hide}">${hide ? 'Show amounts' : 'Hide amounts'}</button></div><a class="quiet" href="#vaults">Close</a>`;
+  if (!calm() && story < all.length - 1) turning = window.setTimeout(() => { if (view === 'wrapped' && !document.hidden && !document.activeElement?.closest('#wrap-low')) { story++; tell(); } }, 6000);
+}
+$('#sky-wrapped').addEventListener('click', e => { const by = (e.target as HTMLElement).dataset.story; if (by) { story = clamp(story + Number(by), 0, Math.max(0, stories(scene(), skips, yearOf(scene())).length - 1)); tell(); } });
+async function shareStory(): Promise<void> {
+  clearTimeout(turning);
+  const card2 = stories(scene(), skips, yearOf(scene()))[story];
+  if (!card2) return;
+  await document.fonts.ready;
+  const blob = await new Promise<Blob | null>(r => { picture(card2, mask || prefs.hideBalance).toBlob(r, 'image/png'); });
+  if (!blob) { say('We couldn’t make the picture. Try again.'); return; }
+  const file = new File([blob], 'Breakday wrapped.png', { type: 'image/png' });
+  if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch (error) { if ((error as Error).name === 'AbortError') return; } }
+  save(file.name, blob, 'image/png');
+  say('Saved. Add it to your story or status.');
+}
+
 /* How it works */
 const TOUR: [string, string][] = [
   ['Pick something worth waiting for', 'Rent, school fees, December. Give it a goal and the day it should open.'],
@@ -441,7 +590,7 @@ async function tour(): Promise<void> {
 
 /* Buttons that can be on any page */
 document.addEventListener('click', async e => {
-  const b = (e.target as Element).closest<HTMLElement>('[data-act],[data-filter],[data-range],[data-archive],[data-face],[data-turn],[data-idea],[data-way],[data-again]');
+  const b = (e.target as Element).closest<HTMLElement>('[data-act],[data-filter],[data-range],[data-archive],[data-face],[data-turn],[data-idea],[data-way],[data-again],[data-cheer],[data-kick],[data-copy],[data-send]');
   if (!b || busy || b.closest('#film')) return;
   const { act, filter: f, range: r, archive, face } = b.dataset;
   if (f) { filter = f as Filter; list(); $(`#v-vaults [data-filter="${f}"]`).focus({ preventScroll: true }); }
@@ -454,6 +603,22 @@ document.addEventListener('click', async e => {
   if (b.dataset.way) { coach.by = b.dataset.way; showCoach(); }
   if ('again' in b.dataset) { const v = current(); if (v) { draft = { ...blank(!store.sample), kind: v.kind, name: v.name, target: v.target, open: again(v), planned: true, first: units(5) }; if (v.name !== KINDS[v.kind].name) draft.kind = 'other'; location.hash = '#new'; } }
   if (act === 'coach-go') { const h = hopes(); if (h) { draft = { ...blank(true), kind: 'other', target: h.target, open: h.by, first: h.have > 0n ? h.have : units(5), planned: true }; if (store.sample && seenDemo) draft.live = false; location.hash = '#new'; } }
+  if (act === 'group-new') await newGroup();
+  else if (act?.startsWith('group-')) await groupAct(act);
+  if (act === 'wrap-share') await shareStory();
+  if (act === 'wrap-hide') { if (prefs.hideBalance) setPrefs({ hideBalance: false }); mask = mask || b.getAttribute('aria-pressed') === 'true' ? false : true; tell(); }
+  if (b.dataset.copy) { try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = 'Copied'; } catch { b.textContent = b.dataset.copy; } }
+  if (b.dataset.send) navigator.share({ text: b.dataset.text ?? '', url: b.dataset.send }).catch(() => {});
+  if (b.dataset.cheer) {
+    const g = groups?.find(x => `#group-${x.id}` === location.hash), to = b.dataset.to!, kind = b.dataset.cheer as Cheer;
+    if (g && store.sample) { g.reactions.unshift({ from: 'a', to, kind, at: Date.now() }); showGroups(); say(`${CHEERS[kind]} sent`); }
+    else if (g && (await run('Sending it.', () => api.cheer(g.id, to, kind))).ok) { await fetchGroups(); say(`${CHEERS[kind]} sent`); }
+  }
+  if (b.dataset.kick) {
+    const g = groups?.find(x => `#group-${x.id}` === location.hash), m = g?.members.find(x => x.id === b.dataset.kick);
+    if (g && m && store.sample) say(NOT_HERE);
+    else if (g && m && (await ask(`<h2>Remove ${esc(m.name)}?</h2><p>They leave the group and its total. Their vault and money aren’t affected.</p><div class="st"><button class="pill dark big full" data-x="no" autofocus>Keep them</button><button class="pill soft big full" data-x="yes">Remove</button></div>`)) === 'yes' && (await run('Removing them.', () => api.kick(g.id, m.id))).ok) { await fetchGroups(); say('Removed'); }
+  }
   if (act === 'skip') await quick({ skip: true });
   if (act === 'quick') await quick();
   if (act === 'sign') await signIn();
@@ -526,6 +691,14 @@ function log(v: Vault): string {
   const older = v.log.slice(4).reduce((a, x) => a + x.amount, 0n);
   return `<div class="card"><h3>What you put in</h3><dl>${v.log.slice(0, 4).map(x => `<div><dt>${full(x.at)}</dt><dd>${usd(x.amount)}</dd></div>`).join('')}${older ? `<div><dt>Before that</dt><dd>${usd(older)}</dd></div>` : ''}</dl></div>`;
 }
+$('#vault-side').addEventListener('change', async e => {
+  const box = e.target as HTMLInputElement, v = current(), f = v && friends.get(v.id);
+  if (!box.dataset.share || !v || !f) return;
+  const next = { progress: box.dataset.share === 'progress' ? box.checked : f.shareProgress, amount: box.dataset.share === 'amount' ? box.checked : f.shareAmount }, r = await run('Saving.', () => api.share(v.id, next));
+  if (r.ok) { friends.set(v.id, { ...f, shareProgress: next.progress, shareAmount: next.amount }); say('Saved'); }
+  box.blur();
+  vault();
+});
 $('#vault-side').addEventListener('input', e => {
   const field = e.target as HTMLInputElement;
   if (field.id !== 'v-amt') return;
@@ -568,6 +741,7 @@ $('#vault-side').addEventListener('click', async e => {
   }
   if (action === 'meet') void meet();
   if (action === 'friend') await chooseFriend(v);
+  if (action === 'relink') { const f = friends.get(v.id); if (f?.link) await offer(`Send it to ${esc(f.firstName)}`, 'Only send it to them. Whoever opens it can answer.', `friend-${f.link}`, FRIEND_ASK(v)); }
   if (action === 'unfriend') {
     const name = friends.get(v.id)?.firstName ?? 'your friend';
     const choice = await ask(`<h2>Remove ${esc(name)}?</h2><p>They won’t hear about this vault any more, and their link stops working.</p><div class="st"><button class="pill dark big full" data-x="no" autofocus>Keep them</button><button class="pill soft big full" data-x="yes">Remove</button></div>`);
@@ -610,7 +784,7 @@ type Step = 'kind' | 'target' | 'date' | 'friend' | 'first' | 'lock';
 /** With a real vault, the friend is chosen on its page afterwards, because that needs a sign-in. */
 const steps = (): Step[] => (store.sample && !draft.live ? ['kind', 'target', 'date', 'friend', 'first', 'lock'] : ['kind', 'target', 'date', 'first', 'lock']);
 /** What still has to happen before the button can lock it. */
-const missing = (): 'wallet' | 'money' | null => (!draft.live ? null : store.sample ? 'wallet' : store.state !== 'ready' || store.wallet < draft.first ? 'money' : null);
+const missing = (): 'wallet' | 'money' | null => (!draft.live && store.sample ? null : store.sample ? 'wallet' : store.state !== 'ready' || store.wallet < draft.first ? 'money' : null);
 const step = (): Step => steps()[Math.min(draft.step, steps().length - 1)]!;
 const draftName = () => (draft.kind === 'other' ? draft.name.trim() : KINDS[draft.kind].name);
 /** The last step has the most to read, so the ring makes room. */
@@ -726,7 +900,7 @@ async function shut(): Promise<void> {
   if (store.sample) setTimeout(() => void celebrate(), calm() ? 1500 : 2800);
   $('#new-low').innerHTML = `<h1>It’s shut.</h1><p>See you on ${full(d.open)}.</p>`;
   $('#new-low').classList.add('in');
-  setTimeout(() => { if (location.hash === '#new') location.hash = `#vault-${r.value}`; }, calm() ? 900 : 1900);
+  setTimeout(() => { if (location.hash === '#new') { const back = store.sample ? null : waitingJoin(); location.hash = back ? `#join-${back}` : `#vault-${r.value}`; } }, calm() ? 900 : 1900);
 }
 $('#new-low').addEventListener('input', e => {
   const field = e.target as HTMLInputElement, next = document.querySelector<HTMLButtonElement>('#new-low [data-do=next]');
@@ -778,7 +952,14 @@ async function arrive(kind: string, token: string): Promise<void> {
   note = finished = '';
   if (!serviceOn) finished = 'This link doesn’t work any more.';
   guest();
-  if (kind !== 'friend' || finished) return;
+  if (finished) return;
+  if (kind === 'join') {
+    invite = null;
+    try { const p = await api.preview(token); if (link.token === token) invite = p; } catch (error) { if (link.token === token) finished = error instanceof Shown ? error.message : 'Something went wrong. Please try the link again.'; }
+    if (view === 'friend') guest();
+    return;
+  }
+  if (kind !== 'friend') return;
   try {
     const v = await api.visit(token);
     if (link.token === token) visit = v;
@@ -794,20 +975,22 @@ function guest(focus?: string): void {
   $('#sky-friend').classList.toggle('tall', !finished && link.kind === 'friend' && visit?.status === 'accepted' && visit.vault.state !== 'opened');
   place(mid, spot().cy, $('#sky-friend'));
   mid.innerHTML = '';
-  lead({ ...spot(), glow: 0.5, spread: 0.35, hueA: 0, hueB: 1, moon: link.kind === 'confirm' ? 0 : 1 }, 6);
+  lead({ ...spot(), glow: 0.5, spread: 0.35, hueA: 0, hueB: 1, moon: link.kind === 'confirm' ? 0 : 1, ...(link.kind === 'join' ? { glow: 0.8, spread: 0.6 } : {}) }, 6);
+  if (link.kind === 'join' && invite) mid.innerHTML = `<b class="s">${usd(invite.target)}</b><span>together</span>`;
   const button = (go: string, text: string, kind = 'white') => `<button type="button" class="pill ${kind} big" data-go="${go}">${text}</button>`;
   const stop = '<button type="button" class="quiet" data-go="stop">Stop these emails</button>';
-  if (finished) low.innerHTML = `<h1>${esc(finished)}</h1><a class="pill glass big" href="#home">What is Breakday?</a>`;
+  if (link.kind === 'join') low.innerHTML = joinPage(invite, finished, joinStep());
+  else if (finished) low.innerHTML = `<h1>${esc(finished)}</h1><a class="pill glass big" href="#home">What is Breakday?</a>`;
   else if (link.kind === 'confirm') low.innerHTML = `<h1>Turn on reminders?</h1><p>We’ll email you the day before a vault opens, and on the day.</p>${button('confirm', 'Confirm my email')}`;
   else if (link.kind === 'stop') low.innerHTML = `<h1>Stop these emails?</h1><p>You won’t hear about this vault again, and the person who chose you can’t ask you again for it.</p>${button('stop', 'Stop them')}`;
   else if (!visit || !v) low.innerHTML = '<span class="spin"></span><p>Opening your invitation</p>';
   else {
     const day = v.earlyAt && v.earlyAt < v.openAt ? v.earlyAt : v.openAt;
     if (v.state !== 'opened') mid.innerHTML = `<b class="s">${short(new Date(day * 1000))}</b><span>${v.state === 'openable' ? 'ready to open' : `opens ${untilText(day * 1000)}`}</span>`;
-    if (visit.status === 'invited') low.innerHTML = `<h1>Will you be their one friend, ${name}?</h1><p>They’re saving for “${esc(v.name)}” and locked it until ${full(v.openAt * 1000)}. If they ask to open it early, we’ll email you, so you can check in. You can’t see or touch the money.</p><div class="row">${button('accept', 'Yes, I’m in')}${button('decline', 'No thanks', 'glass')}</div>`;
+    if (visit.status === 'invited') low.innerHTML = `<h1>Will you be their one friend, ${name}?</h1><p>They’re saving for “${esc(v.name)}” and locked it until ${full(v.openAt * 1000)}. ${visit.alerts ? 'If they ask to open it early, we’ll email you, so you can check in.' : 'You can look in and write to them, so they’re not doing it alone.'} You can’t touch the money.</p><div class="row">${button('accept', 'Yes, I’m in')}${button('decline', 'No thanks', 'glass')}</div>`;
     else if (visit.status !== 'accepted') low.innerHTML = '<h1>You won’t hear from us.</h1><p>We’ve stopped emails about this vault.</p>';
     else if (v.state === 'opened') low.innerHTML = `<h1>They opened it.</h1><p>“${esc(v.name)}” is open, and the savings are back with them. Thanks for being there, ${name}.</p>`;
-    else low.innerHTML = `<h1>${v.state === 'asked' ? 'They asked to open it early.' : 'You’re their one friend.'}</h1><p>${v.state === 'asked' ? `“${esc(v.name)}” opens on ${esc(withTime(v.earlyAt! * 1000))}, unless they change their mind. You can’t stop it, but you can talk to them.` : `We’ll email you if they ask to open “${esc(v.name)}” early.`}</p><div class="quick">${QUICK.map((q, i) => `<button type="button" data-quick="${i}" aria-pressed="${note === q}">${q}</button>`).join('')}</div><input type="text" id="note" maxlength="280" aria-label="Your message" placeholder="Or write your own" autocomplete="off" value="${esc(note)}">${button('write', 'Send it to them')}${stop}`;
+    else low.innerHTML = `<h1>${v.state === 'asked' ? 'They asked to open it early.' : 'You’re their one friend.'}</h1><p>${v.state === 'asked' ? `“${esc(v.name)}” opens on ${esc(withTime(v.earlyAt! * 1000))}, unless they change their mind. You can’t stop it, but you can talk to them.` : visit.alerts ? `We’ll email you if they ask to open “${esc(v.name)}” early.` : `They’re saving for “${esc(v.name)}”. Keep this link, so you can look in and write to them.`}${v.progress !== null ? ` They’re ${v.progress}% of the way there.` : ''}${v.amount !== null ? ` There’s ${usd(BigInt(v.amount))} in it.` : ''}</p><div class="quick">${QUICK.map((q, i) => `<button type="button" data-quick="${i}" aria-pressed="${note === q}">${q}</button>`).join('')}</div><input type="text" id="note" maxlength="280" aria-label="Your message" placeholder="Or write your own" autocomplete="off" value="${esc(note)}">${button('write', 'Send it to them')}${visit.alerts ? stop : mailOn ? '<button type="button" class="quiet" data-go="alerts">Email me if they ask to open early</button>' : ''}`;
   }
   if (focus) low.querySelector<HTMLElement>(focus)?.focus({ preventScroll: true });
 }
@@ -822,6 +1005,13 @@ $('#friend-low').addEventListener('click', async e => {
   if (!data || !here || busy) return;
   if (data.quick) { note = QUICK[Number(data.quick)]!; return guest(`[data-quick="${data.quick}"]`); }
   const go = data.go;
+  if (go === 'alerts') {
+    let email = '';
+    const x = await ask('<h2>Get an email</h2><p>We’ll write if they ask to open it early, change their mind, or open it. First we’ll send you a link, to check it’s really your address.</p><div class="form"><label>Your email<input class="type" name="email" type="email" maxlength="254" autocomplete="email"></label></div><p role="alert"></p><div class="st"><button class="pill dark big full" data-x="send">Send me the link</button><button class="pill soft big full" data-x="no">Not now</button></div>', pressed => { if (pressed !== 'send') return null; email = field('email').value.trim(); return goodEmail('email') ? null : 'Check your email address.'; });
+    if (x === 'send' && (await run('Sending it.', () => api.alertMe(here.token, email))).ok) { finished = 'Check your inbox.'; guest(); say('Press “Answer” in the email to turn them on.', 6000); }
+    return;
+  }
+  if (go === 'join') { await joining(here.token); return; }
   if (go === 'write' && !note.trim()) { say('Write something first, or pick one of the three.'); return; }
   const r = await run('One moment.', async () => {
     if (go === 'confirm') { await api.confirmEmail(here.token); finished = 'Reminders are on.'; }
@@ -838,22 +1028,22 @@ $('#friend-low').addEventListener('click', async e => {
 });
 
 /* Pages */
-const VIEWS = ['home', 'vaults', 'vault', 'new', 'friend', 'insights', 'notices', 'profile', 'coach', 'ideas'] as const;
+const VIEWS = ['home', 'vaults', 'vault', 'new', 'friend', 'insights', 'notices', 'profile', 'coach', 'ideas', 'groups', 'group', 'wrapped'] as const;
 let view: (typeof VIEWS)[number] | '' = '', asked: number | null = null;
 function route(): void {
   if ($<HTMLDialogElement>('#sheet').open) $<HTMLDialogElement>('#sheet').close();
   const hash = location.hash.slice(1) || 'home', site = hash === 'home' || hash === 'plan';
-  const mailed = /^(friend|stop|confirm)-([\w-]{32})$/.exec(hash);
+  const mailed = /^(friend|stop|confirm|join)-([\w-]{32})$/.exec(hash), club = /^group-([0-9a-f-]{36})$/.exec(hash);
   // A reminder's link opens the vault with the deposit ready to approve.
   const adding = /^vault-(\d+)-add$/.exec(hash);
   if (adding) { asked = Number(adding[1]); history.replaceState(null, '', `#vault-${asked}`); return route(); }
-  const next = site ? 'home' : mailed ? 'friend' : /^vault-\d+$/.test(hash) ? 'vault' : hash === 'new' || hash === 'insights' || hash === 'notices' || hash === 'profile' || hash === 'coach' || hash === 'ideas' ? hash : 'vaults', changed = next !== view;
+  const next = site ? 'home' : mailed ? 'friend' : /^vault-\d+$/.test(hash) ? 'vault' : hash === 'new' || hash === 'insights' || hash === 'notices' || hash === 'profile' || hash === 'coach' || hash === 'ideas' || hash === 'groups' || hash === 'wrapped' ? hash : club ? 'group' : 'vaults', changed = next !== view;
   view = next;
   for (const n of VIEWS) $(`#v-${n}`).hidden = n !== next;
   $('#nav-how').hidden = $('#nav-go').hidden = !site;
   $('#nav-vaults').hidden = next === 'vaults' || next === 'friend';
-  $('#nav-wallet').hidden = site || next === 'friend';
-  const inApp = !site && next !== 'friend' && next !== 'new';
+  $('#nav-wallet').hidden = site || next === 'friend' || next === 'wrapped';
+  const inApp = !site && next !== 'friend' && next !== 'new' && next !== 'wrapped';
   for (const id of ['#nav-insights', '#nav-bell', '#nav-me', '#tabs']) $(id).hidden = !inApp;
   document.body.classList.toggle('in-app', inApp);
   bar();
@@ -865,6 +1055,8 @@ function route(): void {
   if (next === 'vaults') { list(); if (loaded && !prefs.toured && !store.sample === !!store.address) setTimeout(() => { if (view === 'vaults' && !prefs.toured && !$<HTMLDialogElement>('#sheet').open) void tour(); }, 900); }
   if (store.sample && next !== 'home' && next !== 'new' && next !== 'coach' && next !== 'ideas') seenDemo = true;
   if (next === 'coach') showCoach();
+  if (next === 'groups' || next === 'group') { showGroups(); void fetchGroups(); }
+  if (next === 'wrapped') { hang('#sky-wrapped'); story = 0; tell(); } else clearTimeout(turning);
   if (next === 'ideas') $('#v-ideas').innerHTML = ideasPage();
   if (next === 'vault' && loaded && asked !== null && !store.sample) { const id = asked; asked = null; setTimeout(() => { const p = plans.find(x => x.vaultId === id); void quick({ into: id, ...(p ? { amount: nextTurn(p, scene().moments ?? []).amount } : {}) }); }, desk === 'in' ? 600 : 2500); }
   if (next === 'insights') showInsights();
@@ -893,6 +1085,7 @@ addEventListener('resize', () => {
     if (view === 'vault' && document.activeElement?.id !== 'v-amt') { place($('#vault-mid'), CY(), $('#sky-vault')); const v = current(); if (v && !v.closed) lead(pose(v), 5); }
     if (view === 'new') { place($('#new-mid'), spot().cy, $('#sky-new')); poseDraft(); }
     if (view === 'friend' && document.activeElement?.id !== 'note') guest();
+    if (view === 'wrapped') tell();
   }, 150);
 });
 /** Countdowns move on, and a vault becomes ready, without a refresh. */
