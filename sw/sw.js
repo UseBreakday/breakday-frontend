@@ -19,14 +19,15 @@ self.addEventListener('fetch', e => {
   if (e.request.mode === 'navigate') {
     const slow = new Promise(done => { setTimeout(done, 5000); });
     e.respondWith((async () => {
-      const kept = await caches.match('/', { cacheName: CACHE }), fresh = fetch(e.request);
+      const kept = await caches.match('/', { cacheName: CACHE, ignoreVary: true }), fresh = fetch(e.request);
       if (!kept) return fresh;
       try { return await Promise.race([fresh, slow]) ?? kept; } catch { return kept; }
     })());
     return;
   }
   // Every other file has its fingerprint in its name, so a copy is never out of date.
-  e.respondWith(caches.match(e.request).then(kept => kept ?? fetch(e.request)));
+  // Hosts say answers can vary, by compression for example. Ours never do.
+  e.respondWith(caches.match(e.request, { ignoreVary: true }).then(kept => kept ?? fetch(e.request)));
 });
 
 /** Only places inside the app, whatever a notification says. */
