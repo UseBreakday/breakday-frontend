@@ -17,3 +17,9 @@ Never send a secret key or seed phrase to anyone, including us.
 - Actions are pinned to exact commits.
 
 None of this catches malware that nobody has found yet, so please add a package only when it's really needed.
+
+## What stays on the device
+
+- The app itself, so it opens without internet. Answers from our service are never kept there.
+- The last look at your vaults. It is public on Stellar, and disconnecting the wallet deletes it.
+- Notifications are encrypted for one device, never show amounts, and can only open pages inside Breakday.
