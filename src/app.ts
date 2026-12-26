@@ -2,6 +2,7 @@ import './style.css';
 import { api, serviceOn, SignedOut, type InGroup, type Friend, type Me, type Moment, type Note, type Visit } from './api';
 import { DAY, count, daysUntil, fromIso, full, iso, nextDate, plus, short, today, untilText, withTime } from './dates';
 import { $, ask, calm, clamp, esc, hold, phone, say } from './dom';
+import { drop, keep, seen, SeenStore } from './offline';
 import { planned, scrub, showHome, startHome } from './home';
 import { bars, line } from './charts';
 import { about, local, rateFor, setRates, shown, toUsd } from './currency';
@@ -80,10 +81,35 @@ const remember = (w: { name: WalletName; address: string } | null) => {
 };
 async function load(): Promise<void> {
   loaded = failed = false;
-  try { await store.refresh(); loaded = true; } catch (error) { failed = true; console.error(error); say('We couldn’t reach Stellar. Check your connection and try again.', 7000); }
+  // Looking at an old copy means the connection was gone, so start from the wallet again.
+  if (store instanceof SeenStore && wallet) try { store = await onChain(wallet); } catch { /* handled below */ }
+  try {
+    if (store instanceof SeenStore) throw new Error('Still offline');
+    await store.refresh();
+    loaded = true;
+    keep(store);
+  } catch (error) {
+    console.error(error);
+    if (!fallBack()) { failed = true; say('We couldn’t reach Stellar. Check your connection and try again.', 7000); }
+  }
+  stale();
   route();
-  if (loaded) void meet();
+  if (loaded && !(store instanceof SeenStore)) void meet();
 }
+/** Shows what this wallet looked like last time, if we have it. */
+function fallBack(): boolean {
+  const last = wallet && seen(wallet.address);
+  if (!last) return false;
+  store = new SeenStore(last);
+  return loaded = true;
+}
+/** Says plainly when what's on screen isn't live. */
+function stale(): void {
+  const old = store instanceof SeenStore ? store : null;
+  document.body.classList.toggle('stale', !!old);
+  $('#stale').innerHTML = old ? `<span>${navigator.onLine ? 'We can’t reach Stellar right now.' : 'You’re offline.'} This is from ${withTime(old.at)}.</span><button type="button" data-act="again">Try again</button>` : '';
+}
+addEventListener('online', () => { if ((store instanceof SeenStore || failed) && !busy) void load(); });
 /** Looking for the extension can take a couple of seconds, so it starts before anyone asks. */
 let looking: Promise<boolean> | undefined;
 const findVarial = () => (looking ??= hasVarial());
@@ -133,7 +159,7 @@ $('#nav-wallet').addEventListener('click', async () => {
   if (choice === 'out') leave();
 });
 function leave(): void {
-  { if (serviceOn) api.signOut().catch(() => {}); remember(null); store = new SampleStore(); wallet = null; forget('out'); example(); loaded = true; location.hash = '#home'; route(); }
+  { if (serviceOn) api.signOut().catch(() => {}); remember(null); drop(); store = new SampleStore(); wallet = null; forget('out'); example(); loaded = true; stale(); location.hash = '#home'; route(); }
 }
 
 /* Friends, reminders and history. They come from our service, and the vaults work without it. */
@@ -789,6 +815,7 @@ document.addEventListener('click', async e => {
   if (act === 'erase') await eraseAll();
   if (act === 'reset') { forgetPrefs(); refreshView(); say('Cleared'); }
   if (act === 'out') leave();
+  if (act === 'again') await load();
   if (act === 'tour') await tour();
   if (act === 'more') { page++; showInsights(); }
   if (act === 'copy') { try { await navigator.clipboard.writeText(store.address!); say('Copied'); } catch { say('Your browser didn’t allow copying. You can select it instead.'); } }
@@ -1308,7 +1335,7 @@ try {
   if (saved && (saved.name === 'varial' || saved.name === 'albedo') && typeof saved.address === 'string' && /^G[A-Z2-7]{55}$/.test(saved.address)) {
     wallet = restore(saved.name, saved.address);
     loaded = false;
-    void onChain(wallet).then(s => { store = s; example(); return load(); }).catch(() => { failed = true; route(); });
+    void onChain(wallet).then(s => { store = s; example(); return load(); }).catch(() => { failed = !fallBack(); stale(); route(); });
   }
 } catch { /* start fresh */ }
 route();
