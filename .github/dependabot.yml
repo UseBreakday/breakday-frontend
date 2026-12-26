@@ -10,3 +10,11 @@ updates:
     groups:
       small-updates:
         update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: Africa/Lagos }
+    cooldown: { default-days: 7 }
+    open-pull-requests-limit: 5
+    groups:
+      small-updates:
+        update-types: [minor, patch]
