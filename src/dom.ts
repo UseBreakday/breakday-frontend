@@ -1,0 +1,67 @@
+export function $<T extends Element = HTMLElement>(selector: string, root: ParentNode = document): T {
+  const el = root.querySelector<T>(selector);
+  if (!el) throw new Error(`Missing ${selector}`);
+  return el;
+}
+const ENTITIES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+/** Everything a person or the network typed goes through this before it joins the page. */
+export const esc = (text: unknown): string => String(text).replace(/[&<>"']/g, c => ENTITIES[c]!);
+export const clamp = (x: number, a = 0, b = 1): number => Math.min(b, Math.max(a, x));
+export const calm = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const phone = (): boolean => innerWidth <= 600;
+
+let hide = 0;
+export function say(text: string, ms = 3600): void {
+  const el = $('#toast');
+  el.textContent = text;
+  el.classList.add('on');
+  clearTimeout(hide);
+  hide = window.setTimeout(() => el.classList.remove('on'), ms);
+}
+
+/** Opens the dialog and answers with the pressed button's name, or null if it was closed. */
+export function ask(html: string): Promise<string | null> {
+  const box = $<HTMLDialogElement>('#sheet');
+  if (box.open) box.close();
+  box.innerHTML = html;
+  return new Promise(resolve => {
+    const done = (value: string | null) => {
+      box.onclick = box.onclose = null;
+      if (box.open) box.close();
+      resolve(value);
+    };
+    box.onclick = e => {
+      const pressed = (e.target as Element).closest<HTMLElement>('[data-x]')?.dataset.x;
+      if (pressed) done(pressed);
+      else if (e.target === box) done(null);
+    };
+    box.onclose = () => done(null);
+    box.showModal();
+  });
+}
+
+/** Press and hold. `move` gets 0 to 1 as it fills, `done` runs once when it is full. */
+export function hold(button: HTMLElement, move: (p: number) => void, done: () => void): void {
+  let p = 0, down = false, last = 0, running = false, over = false;
+  const tick = (t: number) => {
+    if (over || !button.isConnected) return;
+    const dt = Math.min(0.05, (t - last) / 1000);
+    last = t;
+    p = clamp(p + (down ? dt / 1.5 : -dt * 1.8));
+    button.style.setProperty('--p', String(p));
+    move(p);
+    if (p >= 1) { over = true; navigator.vibrate?.(50); done(); return; }
+    if (down || p > 0) requestAnimationFrame(tick); else running = false;
+  };
+  const press = (e: PointerEvent | KeyboardEvent) => {
+    if (e instanceof KeyboardEvent && e.key !== ' ' && e.key !== 'Enter') return;
+    e.preventDefault();
+    if (e instanceof KeyboardEvent && e.repeat) return;
+    down = true;
+    if (!running) { running = true; last = performance.now(); requestAnimationFrame(tick); }
+  };
+  button.addEventListener('pointerdown', press);
+  button.addEventListener('keydown', press);
+  for (const name of ['pointerup', 'pointercancel', 'pointerleave', 'keyup', 'blur']) button.addEventListener(name, () => { down = false; });
+  button.addEventListener('contextmenu', e => e.preventDefault());
+}
