@@ -2,7 +2,7 @@
 
 The plan for growing Breakday, and where it stands. Keep the checklist up to date, so anyone can carry on from here.
 
-Last updated: 26 December 2026. **Phases 1 and 2 are online. Phase 3 is next.**
+Last updated: 26 December 2026. **Phases 1 and 2 are online. Phase 3 is online too, except what needs a new contract.**
 
 ## What was there before
 
@@ -21,7 +21,7 @@ Last updated: 26 December 2026. **Phases 1 and 2 are online. Phase 3 is next.**
 | breakday-backend | Fastify and Postgres. Reads the contract's events, sends emails, keeps preferences. Has no key that can move money |
 | breakday-deploy | Render setup, and the whole-journey test |
 
-New in the website: `prefs.ts` (settings), `currency.ts` (local amounts), `stats.ts` (all the savings maths, tested), `charts.ts`, `screens.ts` (dashboard, insights, notices, profile), `export.ts` (CSV and PDF).
+New in the website: `prefs.ts` (settings), `currency.ts` (local amounts), `stats.ts` (all the savings maths, tested), `charts.ts`, `screens.ts` (dashboard, insights, notices, profile), `export.ts` (CSV and PDF), `together.ts` (groups and sharing links), `wrapped.ts` (the year in cards).
 
 **Rules that hold for every feature:** money is `bigint`, never a decimal. Only the contract decides what opens. A number on screen comes from confirmed deposits. The app works when the backend is down. Nothing is sent to anyone who hasn't agreed.
 
@@ -47,10 +47,11 @@ New in the website: `prefs.ts` (settings), `currency.ts` (local amounts), `stats
 - [x] Start the next one after a vault opens. Nothing is ever locked again by itself
 
 ### Phase 3: together
-- [ ] Friends: WhatsApp invitation links, choosing what to share
-- [ ] Groups, where everyone keeps their own vault
+- [x] Friends: links for WhatsApp, with a QR code. The owner chooses whether progress and the amount are shared, both off at first. A friend with a link can ask for emails
+- [x] Groups of up to 20, where everyone keeps their own vault: goal, day, colour, link, cheers, milestones, private amounts
+- [ ] Cheers and group milestones in Notices
 - [ ] Shared and gift vaults (needs the new contract)
-- [ ] Breakday Wrapped
+- [x] Breakday Wrapped: the year in cards, hiding amounts, and a picture to share that is made on the device
 
 ### Phase 4: further
 - [ ] Vault types (needs the new contract)
@@ -63,7 +64,7 @@ New in the website: `prefs.ts` (settings), `currency.ts` (local amounts), `stats
 
 - [x] `002_settings_and_rates.sql`: sealed preferences, exchange rates
 - [x] `003_plans_and_skips.sql`: saving plans, and what a deposit was instead of
-- [ ] Groups, members and invitations
+- [x] `004_links_and_groups.sql`: friend links and sharing choices, groups, members, cheers and milestones
 - [ ] Push subscriptions
 
 ## Contract changes

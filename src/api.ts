@@ -2,23 +2,28 @@ import { config } from './config';
 import type { Rates } from './currency';
 import type { Category, Plan, Skip } from './habits';
 import type { Prefs } from './prefs';
+import type { Cheer, Group, GroupPlan, Member, Preview } from './together';
 import type { Moment as Happened } from './stats';
 import { Shown } from './types';
 import type { Wallet } from './wallet';
 
 export type Answer = 'invited' | 'accepted' | 'declined' | 'stopped';
-export interface Friend { firstName: string; status: Answer }
+export interface Friend { firstName: string; status: Answer; shareProgress: boolean; shareAmount: boolean; alerts: boolean; link: string | null }
 export interface Me { address: string; email: string | null; emailVerified: boolean }
 export interface Moment { type: string; amount: string | null; at: number; txHash: string }
 export interface Note { text: string; at: number; from: string }
 export interface Visit {
   status: Answer;
   friendFirstName: string;
-  vault: { name: string; openAt: number; earlyAt: number | null; state: 'shut' | 'asked' | 'openable' | 'opened' };
+  alerts: boolean;
+  vault: { name: string; openAt: number; earlyAt: number | null; progress: number | null; amount: string | null; state: 'shut' | 'asked' | 'openable' | 'opened' };
 }
 
 /** History, settings, friends and reminders. Saving and opening never depend on any of this. */
 export const serviceOn = config.apiUrl !== '';
+
+/** How someone appears in a group. */
+export interface InGroup { displayName: string; vaultId: number; showAmount: boolean }
 
 export class SignedOut extends Shown {}
 
@@ -58,6 +63,20 @@ export const api = {
   },
   notes: async (id: number) => (await call<{ messages: Note[] }>('GET', `/vaults/${id}/messages`)).messages,
   invite: (id: number, friend: { firstName: string; email: string; ownerName: string }) => call<void>('PUT', `/vaults/${id}/friend`, friend),
+  inviteLink: async (id: number, friend: { firstName: string; ownerName: string }) => (await call<{ link: string }>('POST', `/vaults/${id}/friend/link`, friend)).link,
+  share: (id: number, what: { progress: boolean; amount: boolean }) => call<void>('PUT', `/vaults/${id}/friend/share`, what),
+  alertMe: (token: string, email: string) => call<void>('POST', `/friend/${token}/email`, { email }),
+  groups: async (): Promise<Group[]> => (await call<{ groups: (Omit<Group, 'target' | 'saved' | 'members'> & { target: string; saved: string; members: (Omit<Member, 'saved'> & { saved: string | null })[] })[] }>('GET', '/groups')).groups
+    .map(g => ({ ...g, target: BigInt(g.target), saved: BigInt(g.saved), members: g.members.map(m => ({ ...m, saved: m.saved === null ? null : BigInt(m.saved) })), reactions: g.reactions.map(r => ({ ...r, at: r.at * 1000 })), milestones: g.milestones.map(m => ({ ...m, at: m.at * 1000 })) })),
+  startGroup: async (g: GroupPlan, me: InGroup) => (await call<{ id: string }>('POST', '/groups', { ...g, target: g.target.toString(), ...me })).id,
+  editGroup: (id: string, g: GroupPlan) => call<void>('PUT', `/groups/${id}`, { ...g, target: g.target.toString() }),
+  newGroupLink: async (id: string) => (await call<{ link: string }>('POST', `/groups/${id}/link`)).link,
+  preview: async (token: string): Promise<Preview> => { const g = await call<Omit<Preview, 'target'> & { target: string }>('GET', `/groups/join/${token}`); return { ...g, target: BigInt(g.target) }; },
+  joinGroup: async (token: string, me: InGroup) => (await call<{ id: string }>('POST', `/groups/join/${token}`, me)).id,
+  groupMe: (id: string, me: InGroup) => call<void>('PUT', `/groups/${id}/me`, me),
+  leaveGroup: (id: string) => call<void>('DELETE', `/groups/${id}/me`),
+  kick: (id: string, member: string) => call<void>('DELETE', `/groups/${id}/members/${member}`),
+  cheer: (id: string, to: string, kind: Cheer) => call<void>('POST', `/groups/${id}/react`, { to, kind }),
   remove: (id: number) => call<void>('DELETE', `/vaults/${id}/friend`),
   setEmail: (email: string) => call<void>('PUT', '/me/email', { email }),
   clearEmail: () => call<void>('DELETE', '/me/email'),
