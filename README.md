@@ -17,6 +17,9 @@ The web app for Breakday. Put USDC in a vault, choose a day, and it stays shut u
 - See how your savings grow, whether you're on track, and which days you save
 - See amounts in naira, cedi, shilling, rand and others beside dollars
 - Save your history as CSV or PDF
+- Work out a plan with the savings coach, or start from a ready-made challenge
+- Get reminded when a saving plan is due, and approve each deposit yourself
+- Put away money you didn't spend, and earn badges
 - Connect [Varial](https://varialwallet.com) (once called Freighter) or [Albedo](https://albedo.link)
 - Get free test money in one step
 - Start a vault by turning the ring to pick a day
@@ -47,6 +50,7 @@ It connects to Testnet without any setup. To change where it connects, copy `.en
 | `src/app.ts` | The screens and what happens when you press things |
 | `src/screens.ts`, `src/charts.ts` | The dashboard, insights, notices and profile |
 | `src/stats.ts` | Streaks, pace, projections and every other sum |
+| `src/habits.ts`, `src/habit-screens.ts`, `src/schedule.ts` | Plans, the coach, badges and ideas |
 | `src/prefs.ts`, `src/currency.ts`, `src/export.ts` | Settings, local amounts, and saving history |
 | `src/home.ts` | The first page and its scroll film |
 | `src/eclipse.js`, `src/light.ts` | The eclipse, drawn by one WebGL shader |

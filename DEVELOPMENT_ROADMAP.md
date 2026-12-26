@@ -2,7 +2,7 @@
 
 The plan for growing Breakday, and where it stands. Keep the checklist up to date, so anyone can carry on from here.
 
-Last updated: 26 December 2026. **Phase 1 is done and online. Friends and emails switch themselves on once the email key is set.**
+Last updated: 26 December 2026. **Phases 1 and 2 are online. Phase 3 is next.**
 
 ## What was there before
 
@@ -39,12 +39,12 @@ New in the website: `prefs.ts` (settings), `currency.ts` (local amounts), `stats
 - [ ] More languages (the app is English only, so there is no language menu that does nothing)
 
 ### Phase 2: keeping going
-- [ ] Savings coach, calculated on the device and never sent anywhere
-- [ ] Savings plans with reminders and one-tap deposits (see "Automatic deposits")
-- [ ] Badges and daily streaks
-- [ ] "I didn't spend it"
-- [ ] Templates and challenges
-- [ ] Start the next one after a vault opens
+- [x] Savings coach: daily, weekly and monthly amounts, whether it fits, other dates. Income and costs stay on the page and are never saved or sent
+- [x] Saving plans: daily, weekly, two-weekly, monthly or every few days, with pause, change, stop, catching up, low-balance notes and email reminders at 9 am where the person is. Every deposit is approved in the wallet
+- [x] Daily and weekly streaks, bests, twelve badges, each celebrated once
+- [x] "I didn't spend it", counted only when Stellar confirms the deposit
+- [x] Eleven ready-made ideas, all editable
+- [x] Start the next one after a vault opens. Nothing is ever locked again by itself
 
 ### Phase 3: together
 - [ ] Friends: WhatsApp invitation links, choosing what to share
@@ -62,8 +62,7 @@ New in the website: `prefs.ts` (settings), `currency.ts` (local amounts), `stats
 ## Database changes
 
 - [x] `002_settings_and_rates.sql`: sealed preferences, exchange rates
-- [ ] Savings plans and their reminders
-- [ ] "I didn't spend it" entries, tied to a confirmed deposit
+- [x] `003_plans_and_skips.sql`: saving plans, and what a deposit was instead of
 - [ ] Groups, members and invitations
 - [ ] Push subscriptions
 
@@ -83,14 +82,14 @@ The accountability vault needs no change: it is today's vault with a friend. The
 
 ## Automatic deposits
 
-Stellar tokens do have an allowance: a person can approve a program to take up to a set amount until a set date. A savings plan could use that, but someone's money would then move without them pressing anything, and a bug could take the whole allowance. So phase 2 uses reminders with one-tap deposits that the person approves in their wallet, and says so clearly. An allowance would need its own design, tests and an outside review first.
+Stellar tokens do have an allowance: a person can approve a program to take up to a set amount until a set date. A savings plan could use that, but someone's money would then move without them pressing anything, and a bug could take the whole allowance. So saving plans use reminders with one-tap deposits that the person approves in their wallet, and says so clearly. An allowance would need its own design, tests and an outside review first.
 
 ## Outside services
 
 | Service | For | Status |
 |---|---|---|
 | ExchangeRate-API, open access | Local amounts | Working. No key. Needs a visible link wherever rates are shown |
-| Resend | Emails | Domain verified. Waiting for `MAIL_API_KEY` in Render |
+| Resend | Emails | Working, from hello@usedaybreak.org |
 | Render | Hosting | Working, on free plans |
 | WhatsApp Business | WhatsApp notices | Not started. Needs a business account, and costs money per message |
 | A wallet provider for Google, Apple or email | Easier sign-up | Not chosen. Check that people truly hold their own keys |
@@ -99,8 +98,7 @@ Stellar tokens do have an allowance: a person can approve a program to take up t
 
 - Shared vaults, gift vaults and vault types all wait for the second contract
 - Push and offline viewing both wait for the service worker
-- Wrapped waits for badges and "I didn't spend it"
-- Emailed plan reminders wait for the email key
+- Wrapped uses badges and "I didn't spend it", which are ready
 
 ## Known limits
 

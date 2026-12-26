@@ -4,12 +4,14 @@ export type Currency = keyof typeof CURRENCIES;
 export interface Prefs {
   displayName: string; avatar: number; currency: Currency; theme: 'auto' | 'light' | 'dark'; timezone: string; hideBalance: boolean;
   monthlyGoal: string; archived: number[]; noticesSeenAt: number; toured: boolean;
-  notify: { before: boolean; day: boolean; messages: boolean; quiet: { from: number; to: number } | null };
+  /** Badges already celebrated. Missing until the first look, so old ones aren't celebrated all at once. */
+  badges?: string[];
+  notify: { before: boolean; day: boolean; messages: boolean; plans: boolean; quiet: { from: number; to: number } | null };
 }
 const KEY = 'breakday-settings';
 export const fresh = (): Prefs => ({
   displayName: '', avatar: 0, currency: 'USD', theme: 'auto', timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', hideBalance: false,
-  monthlyGoal: '', archived: [], noticesSeenAt: 0, toured: false, notify: { before: true, day: true, messages: true, quiet: null },
+  monthlyGoal: '', archived: [], noticesSeenAt: 0, toured: false, notify: { before: true, day: true, messages: true, plans: true, quiet: null },
 });
 /** Takes only what makes sense from something saved earlier, so an old or broken copy can't break the app. */
 export function clean(raw: unknown): Prefs {
@@ -26,7 +28,8 @@ export function clean(raw: unknown): Prefs {
     archived: Array.isArray(r.archived) ? r.archived.filter(x => Number.isInteger(x) && x >= 0).slice(0, 500) : [],
     noticesSeenAt: Number.isInteger(r.noticesSeenAt) ? r.noticesSeenAt! : 0,
     toured: yes(r.toured, false),
-    notify: { before: yes(n.before, true), day: yes(n.day, true), messages: yes(n.messages, true), quiet: n.quiet && hour(n.quiet.from) && hour(n.quiet.to) ? { from: n.quiet.from, to: n.quiet.to } : null },
+    ...(Array.isArray(r.badges) ? { badges: r.badges.filter(x => typeof x === 'string' && /^[a-z0-9-]{1,24}$/.test(x)).slice(0, 60) } : {}),
+    notify: { before: yes(n.before, true), day: yes(n.day, true), messages: yes(n.messages, true), plans: yes(n.plans, true), quiet: n.quiet && hour(n.quiet.from) && hour(n.quiet.to) ? { from: n.quiet.from, to: n.quiet.to } : null },
   };
 }
 const read = (): Prefs => { try { return clean(JSON.parse(localStorage.getItem(KEY) ?? 'null')); } catch { return fresh(); } };

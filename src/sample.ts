@@ -45,6 +45,7 @@ export class SampleStore implements Store {
     this.spend(amount);
     v.log!.unshift({ amount, at: Date.now() });
     v.saved = sum(v);
+    return '';
   }
   async askEarly(id: number) { const v = this.get(id); v.earlyAt = Math.min(Date.now() + 2 * DAY, v.openAt); v.asked!.push({ type: 'early_asked', at: Date.now() }); }
   async cancelEarly(id: number) { const v = this.get(id); v.earlyAt = null; v.asked!.push({ type: 'early_cancelled', at: Date.now() }); }

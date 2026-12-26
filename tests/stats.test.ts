@@ -1,8 +1,9 @@
 import { expect, test } from 'vitest';
 import { clean, fresh } from '../src/prefs';
 import { csv, pdf } from '../src/export';
+import { monthStart } from '../src/dates';
 import { units } from '../src/money';
-import { between, buckets, consistency, finish, growth, monthStart, pace, pick, sum, weekStreak, type Moment } from '../src/stats';
+import { between, buckets, consistency, finish, growth, pace, pick, sum, weekStreak, type Moment } from '../src/stats';
 import type { Vault } from '../src/types';
 
 const at = (y: number, m: number, d: number, h = 12) => new Date(y, m - 1, d, h).getTime(), now = at(2026, 12, 26);

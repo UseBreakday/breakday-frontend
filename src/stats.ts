@@ -1,4 +1,4 @@
-import { DAY, plus, today } from './dates';
+import { DAY, monthStart, plus, today, weekStart } from './dates';
 import type { Kind, Vault } from './types';
 
 /** Something that happened to a vault, confirmed on Stellar. `at` is in milliseconds. */
@@ -7,9 +7,6 @@ export interface Moment { vaultId: number; type: string; amount: bigint | null; 
 export const deposits = (all: Moment[]): Moment[] => all.filter(m => m.type === 'deposited' && m.amount !== null);
 export const sum = (all: Moment[]): bigint => all.reduce((a, m) => a + (m.amount ?? 0n), 0n);
 export const between = (all: Moment[], from: number, to: number): Moment[] => all.filter(m => m.at >= from && m.at < to);
-export const monthStart = (at: Date | number, back = 0): Date => { const d = new Date(at); return new Date(d.getFullYear(), d.getMonth() - back, 1); };
-/** Monday, in the person's own time. */
-export const weekStart = (at: Date | number): Date => { const d = today(new Date(at)); return plus(d, -((d.getDay() + 6) % 7)); };
 
 /** Weeks in a row with a deposit. This week still counts as open until it ends. */
 export function weekStreak(all: Moment[], now = Date.now()): number {
