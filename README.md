@@ -129,3 +129,9 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems privately, as [
 ## Licence
 
 [MIT](LICENSE). Stellar is a trademark of the Stellar Development Foundation. Breakday isn't connected to them.
+
+## Founding 100
+
+Deploy the matching backend and set VITE_API_URL (normally /api). Open /#founding or use the homepage invitation. The page refreshes campaign totals every 30 seconds while visible. Without the service, campaign sign-up is disabled. Only wallets that explicitly join and fund a new test vault enter the counter. The suggested seven-day plan is editable. Any duration qualifies.
+
+Share /#founding publicly. Individual invitation URLs use an opaque code in the fragment, retained in the tab until enrollment. The progress card contains no link, wallet, amount, or vault name. The public dashboard contains aggregate activity only. Account deletion removes participation and feedback.

@@ -31,7 +31,7 @@ export interface InGroup { displayName: string; vaultId: number; showAmount: boo
 
 export class SignedOut extends Shown {}
 
-async function call<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, body?: object): Promise<T> {
+export async function call<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, body?: object): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`${config.apiUrl}/v1${path}`, {
