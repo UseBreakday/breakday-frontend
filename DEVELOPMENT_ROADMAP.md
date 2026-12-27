@@ -57,7 +57,7 @@ New in the website: `prefs.ts` (settings), `currency.ts` (local amounts), `stats
 
 ### Phase 4: further
 - [x] Kinds of lock: two-day wait, emergency share, flexible, strict (a year at most, and it needs a clear yes).
-- [x] Joining with a face, fingerprint or screen lock, with no wallet app (built and tried on Testnet, not published yet). Chosen over Google or email, which would put a paid company between people and their savings
+- [x] Joining with a face, fingerprint or screen lock, with no wallet app (Testnet). Chosen over Google or email, which would put a paid company between people and their savings
 - [ ] Sending money out of a passkey wallet from inside Breakday. Until then, a copy of the key opens it in any Stellar wallet
 - [ ] Try joining on a real iPhone and a real Android phone
 - [ ] An outside review of the passkey wallet, together with the contracts, before real money
