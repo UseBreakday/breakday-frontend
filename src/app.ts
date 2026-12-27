@@ -1072,7 +1072,7 @@ function start(focus?: string): void {
   const need = missing(), next = s === 'lock' && need ? `<button type="button" class="pill white big" data-do="get">${need === 'wallet' ? 'Connect a wallet' : 'Get test money'}</button>` : s === 'lock' ? `<button class="hold" id="shut-it" type="button" ${d.rule === 'strict' && !d.sure ? 'disabled' : ''}><i></i><span>Hold to lock</span></button>` : `<button type="button" class="pill white big" data-do="next" ${s === 'kind' && !draftName() ? 'disabled' : ''}>${s === 'friend' && !d.friend.trim() ? 'Skip for now' : 'Next'}</button>`;
   low.innerHTML = `<h1>${question}</h1>${body}<div class="nav2">${at ? '<button type="button" class="pill glass big" data-do="back">Back</button>' : ''}${next}</div><div class="steps" role="img" aria-label="Step ${at + 1} of ${all.length}">${all.map((_, i) => `<i class="${i <= at ? 'on' : ''}"></i>`).join('')}</div>`;
   low.classList.remove('in');
-  if (!focus) { if (scrollY) scrollTo(0, 0); void low.offsetWidth; low.classList.add('in'); }
+  if (!focus) { if (scrollY) scrollTo({ top: 0, behavior: 'instant' }); void low.offsetWidth; low.classList.add('in'); }
   if (s === 'target') fill();
   if (s === 'date') { weekly(); dial(); }
   fitDraft();
