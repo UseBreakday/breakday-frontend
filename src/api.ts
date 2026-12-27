@@ -44,7 +44,7 @@ async function call<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, 
   if (res.status === 204) return undefined as T;
   const answer = await res.json().catch(() => null) as { error?: { message?: unknown } } | null;
   if (res.ok && answer) return answer as T;
-  const message = typeof answer?.error?.message === 'string' ? answer.error.message : 'Our message service isn’t answering right now. Your vaults still work as usual.';
+  const message = typeof answer?.error?.message === 'string' ? answer.error.message.replace(/'/g, '’') : 'Our message service isn’t answering right now. Your vaults still work as usual.';
   throw res.status === 401 ? new SignedOut(message) : new Shown(message);
 }
 
