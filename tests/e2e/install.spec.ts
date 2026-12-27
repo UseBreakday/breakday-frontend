@@ -32,9 +32,13 @@ test.afterEach(() => expect(problems).toEqual([]));
 
 test('the browser is offered an app with every icon it needs', async ({ page, request }) => {
   await page.goto('/');
+  const favicon = await page.locator('link[rel=icon]').getAttribute('href');
+  await expect(page.locator('.logo img')).toHaveAttribute('src', favicon!);
+  await expect.poll(() => page.locator('.logo img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  expect((await request.get(favicon!)).headers()['content-type']).toContain('image/svg+xml');
   const m = await (await request.get((await page.locator('link[rel=manifest]').getAttribute('href'))!)).json();
   expect(m).toMatchObject({ display: 'standalone', start_url: '/#vaults', id: '/' });
-  for (const i of [...m.icons.map((x: { src: string }) => x.src), await page.locator('link[rel=apple-touch-icon]').getAttribute('href'), '/icons/badge.png']) expect((await request.get(i)).headers()['content-type'], i).toBe('image/png');
+  for (const i of [...m.icons.map((x: { src: string }) => x.src), await page.locator('link[rel=apple-touch-icon]').getAttribute('href'), '/icons/badge.png?v=2']) expect((await request.get(i)).headers()['content-type'], i).toBe('image/png');
 });
 
 test.describe('with the offline worker', () => {
