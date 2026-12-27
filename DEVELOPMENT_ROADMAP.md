@@ -2,7 +2,7 @@
 
 The plan for growing Breakday, and where it stands. Keep the checklist up to date, so anyone can carry on from here.
 
-Last updated: 26 December 2026. **Phases 1, 2 and 3 are online. The second contract and its screens (kinds of lock, contributions, gifts) are online too, all on Testnet.**
+Last updated: 27 December 2026. **Phases 1, 2 and 3 are online. The second contract and its screens (kinds of lock, contributions, gifts) are online too, all on Testnet.**
 
 ## What was there before
 
@@ -60,7 +60,10 @@ New in the website: `prefs.ts` (settings), `currency.ts` (local amounts), `stats
 - [x] Joining with a face, fingerprint or screen lock, with no wallet app (Testnet). Chosen over Google or email, which would put a paid company between people and their savings
 - [x] Receive and Send, for passkeys and wallet apps: QR code, link, memos, and a check that the other wallet can hold USDC
 - [ ] Paying in and out in naira. Needs a licensed company, an agreement with them, and everything real money needs first
+- [x] Every flow walked as a visitor and as three members, every button pressed, and the connection broken on purpose. Each fault found has a test in `tests/e2e/flows.spec.ts` or `tests/sending.test.ts`
 - [ ] Try joining on a real iPhone and a real Android phone
+- [ ] Passkeys through a Stellar contract account, so the secret never leaves the device. SECURITY.md says why
+- [ ] Limits on how much can be saved, before any launch with real money
 - [ ] An outside review of the passkey wallet, together with the contracts, before real money
 - [x] Installable app: icons, shortcuts, vaults without internet, a Refresh button for new versions, notifications
 - [ ] Try it on a real iPhone and a real Android phone, with Albedo
@@ -95,7 +98,7 @@ Stellar tokens do have an allowance: a person can approve a program to take up t
 | Resend | Emails | Working, from hello@usedaybreak.org |
 | Render | Hosting | Working, on free plans |
 | WhatsApp Business | WhatsApp notices | Not started. Needs a business account, and costs money per message |
-| A wallet provider for Google, Apple or email | Easier sign-up | Not chosen. Check that people truly hold their own keys |
+| A wallet provider for Google, Apple or email | Easier sign-up | Not needed. Passkeys do this without a company in between |
 
 ## What depends on what
 
