@@ -33,7 +33,7 @@ const real = (page: Page, vault: object | null = {}, gifts: object[] = []) => pa
 }, [ME, ID, vault, gifts, HASH] as const);
 const did = (page: Page) => page.evaluate(() => (window as unknown as { did: unknown[] }).did);
 const fits = (page: Page) => expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
-const clear = (page: Page) => expect.poll(() => page.evaluate(() => { const top = document.querySelector('#new-low h1')!.getBoundingClientRect().top, sky = document.querySelector('#sky-new')!.getBoundingClientRect(), most = Math.min(sky.width, sky.height), p = innerWidth <= 600; return top - (sky.top + sky.height / 2 - (p ? 0.7 : 0.335) * most + (p ? 0.2 : 0.11) * most); })).toBeGreaterThan(0);
+const clear = (page: Page) => expect.poll(() => page.evaluate(() => document.querySelector('#new-low h1')!.getBoundingClientRect().top - (() => { const m = document.querySelector<HTMLElement>('#new-mid')!, b = m.getBoundingClientRect(); return b.top + b.height / 2 + parseFloat(m.style.getPropertyValue('--r')) * 1.15; })())).toBeGreaterThan(0);
 const body = (path: string) => calls.findLast(c => c.path === path)?.body;
 const open = async (page: Page, vault: object) => { await page.goto('/#vaults'); await real(page, vault); await page.evaluate(id => { location.hash = `#vault-${id}`; }, ID); };
 test.beforeEach(async ({ page }) => { await page.addInitScript(() => localStorage.setItem('breakday-settings', JSON.stringify({ toured: true }))); problems = []; calls = []; page.on('pageerror', e => problems.push(e.message)); });
