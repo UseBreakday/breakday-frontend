@@ -21,7 +21,7 @@ export function stories(s: Scene, skips: Skip[], year: number): Story[] {
   // The month with a deposit in the most different weeks, then the most deposits.
   const months = Array.from({ length: 12 }, (_, i) => paid.filter(m => monthStart(m.at).getMonth() === i)), steady = months.map((m, i) => ({ i, n: m.length })).toSorted((a, b) => b.n - a.n)[0]!, name = firstName();
   const first = paid[0]!, list: (Story | null)[] = [
-    { small: name ? `${name}’s ${year}` : 'Your year', big: String(year), under: 'in savings', look: { R: 0.3, glow: 0.5, spread: 0.4, hueA: 0, hueB: 1 } },
+    { small: name ? `${name}’s year` : 'Your year', big: String(year), under: 'in savings', look: { R: 0.3, glow: 0.5, spread: 0.4, hueA: 0, hueB: 1 } },
     { small: 'You put away', big: usd(total), quiet: count(paid.length, 'deposit'), under: `${count(paid.length, 'time')}, starting on ${short(first.at)}`, look: { R: 0.3, glow: 1.1, spread: 0.7, hueA: 0, hueB: 0.4 } },
     reached.length ? { small: 'You reached your goal for', big: reached[0]!.name, under: reached.length > 1 ? `and ${count(reached.length - 1, 'more goal')}` : 'every last bit of it', look: { R: 0.3, glow: 1, spread: 0.6, flare: 1, hueA: 0.5, hueB: 0.9 } }
       : { small: 'You saved most for', big: by.v.name, under: `${Math.min(100, Number(by.v.saved * 100n / by.v.target))}% of the way there`, look: { R: 0.3, glow: 0.8, spread: 0.5, ticks: 1, lit: Number(by.v.saved * 100n / by.v.target) / 100, hueA: 0.5, hueB: 0.9 } },
