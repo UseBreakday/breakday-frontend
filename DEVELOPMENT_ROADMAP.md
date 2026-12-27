@@ -57,7 +57,10 @@ New in the website: `prefs.ts` (settings), `currency.ts` (local amounts), `stats
 
 ### Phase 4: further
 - [x] Kinds of lock: two-day wait, emergency share, flexible, strict (a year at most, and it needs a clear yes).
-- [ ] Sign in with Google, Apple or email (needs a provider and a security review)
+- [x] Joining with a face, fingerprint or screen lock, with no wallet app (Testnet). Chosen over Google or email, which would put a paid company between people and their savings
+- [ ] Sending money out of a passkey wallet from inside Breakday. Until then, a copy of the key opens it in any Stellar wallet
+- [ ] Try joining on a real iPhone and a real Android phone
+- [ ] An outside review of the passkey wallet, together with the contracts, before real money
 - [x] Installable app: icons, shortcuts, vaults without internet, a Refresh button for new versions, notifications
 - [ ] Try it on a real iPhone and a real Android phone, with Albedo
 - [ ] Trust pages. The privacy policy and terms need a lawyer to read them

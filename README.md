@@ -20,7 +20,8 @@ The web app for Breakday. Put USDC in a vault, choose a day, and it stays shut u
 - Work out a plan with the savings coach, or start from a ready-made challenge
 - Get reminded when a saving plan is due, and approve each deposit yourself
 - Put away money you didn't spend, and earn badges
-- Connect [Varial](https://varialwallet.com) (once called Freighter) or [Albedo](https://albedo.link)
+- Join with your face, fingerprint or screen lock, with no wallet app. Your device keeps the key, and only you can use it
+- Or connect [Varial](https://varialwallet.com) (once called Freighter) or [Albedo](https://albedo.link)
 - Get free test money in one step
 - Start a vault by turning the ring to pick a day
 - Add money, ask to open early, change your mind, and open it on the day
@@ -61,6 +62,8 @@ It connects to Testnet without any setup. To change where it connects, copy `.en
 | `src/eclipse.js`, `src/light.ts` | The eclipse, drawn by one WebGL shader |
 | `src/chain.ts` | Everything that talks to Stellar |
 | `src/wallet.ts` | Connecting a wallet and asking it to sign |
+| `src/passkey.ts`, `src/support.ts` | Joining with a passkey, and which devices can |
+| `src/request.ts` | Says what a request does before a passkey signs it, and refuses everything that isn't ours |
 | `src/api.ts`, `src/signin.ts` | Friends, reminders and history, and checking a sign-in before the wallet sees it |
 | `src/sample.ts` | The sample vaults |
 | `src/money.ts`, `src/dates.ts` | Exact amounts, and calendar days |
@@ -69,7 +72,7 @@ There is no framework. The Stellar code loads only when a wallet is involved, so
 
 ### Rules the code keeps
 
-- **It never sees a secret key.** The wallet signs, and the app stops if the signed request isn't the one it sent.
+- **It never keeps a secret key.** A wallet app signs by itself. With a passkey, the key exists on the person's device for the moment it signs, after they unlock it, and is never saved or sent. Either way, the app stops if the signed request isn't the one it sent.
 - **It doesn't need our server.** Saving and opening go straight to the contract, even when the backend is down.
 - **It checks sign-in requests.** Anything Stellar could carry out as a payment is refused before the wallet sees it.
 - **Amounts are whole numbers** of USDC's smallest unit, and are never rounded up on screen.

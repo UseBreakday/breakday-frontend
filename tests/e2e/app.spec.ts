@@ -104,7 +104,7 @@ test('starting a vault, with a name that tries to be code', async ({ page }) => 
   await holdDown(page, '#shut-it');
   await expect(page.locator('#vault-side h1')).toHaveText('<img src=x>');
   await expect(page.locator('#v-vault img')).toHaveCount(0);
-  await expect(page.locator('#nav-wallet')).toHaveText('Connect');
+  await expect(page.locator('#nav-wallet')).toHaveText('Join');
 });
 
 test('a plan comes before the wallet, and survives leaving the page', async ({ page }) => {
@@ -130,7 +130,7 @@ test('a plan comes before the wallet, and survives leaving the page', async ({ p
   await expect(page.locator('.check')).toContainText('$1,234.56');
   await expect(page.locator('.check')).toContainText('50% once, or wait two days');
   await expect(page.locator('#shut-it')).toHaveCount(0);
-  await page.locator('#new-low').getByRole('button', { name: 'Connect a wallet' }).click();
+  await page.locator('#new-low').getByRole('button', { name: 'Join to lock it' }).click();
   await expect(page.locator('#sheet')).toContainText('Never use a wallet that holds real money');
   await page.getByRole('button', { name: 'Just look around' }).click();
   await expect(page.locator('#v-vaults h1')).toBeVisible();

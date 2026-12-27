@@ -5,7 +5,7 @@ import { takeable } from './rules';
 import { Shown, type Gift, type NewVault, type Store, type Vault } from './types';
 
 const past = (amounts: number[]) => amounts.map((a, i) => ({ amount: units(a), at: plus(today(), -3 - i * 7).getTime() + 18.4 * 3_600_000 }));
-const ONLY_REAL = 'This is the sample. Connect a wallet to do it for real.';
+const ONLY_REAL = 'This is the sample. Press Join to do it for real.';
 const PLAIN = { rule: 'wait', percent: 0, shareUsed: false, accepting: false, giver: null } as const;
 const make = (id: number, v: Pick<Vault, 'kind' | 'name' | 'openAt' | 'friend'> & Partial<Vault>, target: number, amounts: number[]): Vault => {
   const log = past(amounts), asked = v.asked ?? [];

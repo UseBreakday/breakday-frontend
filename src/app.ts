@@ -23,7 +23,8 @@ import { opensAt, type Filter, type Moment as Happened, type Sort } from './stat
 import { addPage, addedCard, brief, giftForm, giftPage, giftsPage, isAddress, OCCASIONS, outCard, ruleStep, sooner, ways, type Added, type Card, type CardText, type GiftView, type Occasion, type Pot, type PotView } from './gifts';
 import { canAsk, MIN_GIFT, RULES, STRICT_DAYS, takeable } from './rules';
 import { KIND_ORDER, SECOND, Shown, type Kind, type NewGift, type Rule, type Store, type Vault } from './types';
-import { connect, hasVarial, restore, type Wallet, type WalletName } from './wallet';
+import { connect, hasVarial, restore, type Wallet } from './wallet';
+import { canPasskey, elsewhere, unlockWord } from './support';
 
 const KINDS: Record<Kind, { name: string; noun: string; target: number; hue: [number, number]; open: () => Date }> = {
   rent: { name: 'Rent', noun: 'rent', target: 900, hue: [0, 0.3], open: () => nextDate(7, 31) },
@@ -58,7 +59,7 @@ async function run<T>(waiting: string, job: () => Promise<T>): Promise<{ ok: tru
   if (busy) return { ok: false };
   busy = true;
   document.body.classList.add('busy');
-  if (!store.sample) say(waiting, 120_000);
+  if (!store.sample) say(waiting === APPROVE && wallet?.name === 'passkey' ? 'Sending it to Stellar. Give it a few seconds.' : waiting, 120_000);
   try {
     const value = await job();
     if (!store.sample) $('#toast').classList.remove('on');
@@ -77,8 +78,10 @@ const APPROVE = 'Approve it in your wallet, then give it a few seconds.';
 
 /* Wallet */
 const SAVED = 'breakday-wallet';
-const remember = (w: { name: WalletName; address: string } | null) => {
-  try { if (w) localStorage.setItem(SAVED, JSON.stringify({ name: w.name, address: w.address })); else localStorage.removeItem(SAVED); } catch { /* private mode */ }
+/** `backed` is whether they said they keep a copy of their key. The key itself is never here. */
+let backed = false;
+const remember = (w: Pick<Wallet, 'name' | 'address' | 'credential'> | null) => {
+  try { if (w) localStorage.setItem(SAVED, JSON.stringify({ name: w.name, address: w.address, ...(w.credential ? { credential: w.credential, backed } : {}) })); else localStorage.removeItem(SAVED); } catch { /* private mode */ }
 };
 async function load(): Promise<void> {
   loaded = failed = false;
@@ -114,28 +117,66 @@ addEventListener('online', () => { if ((store instanceof SeenStore || failed) &&
 /** Looking for the extension can take a couple of seconds, so it starts before anyone asks. */
 let looking: Promise<boolean> | undefined;
 const findVarial = () => (looking ??= hasVarial());
+const nameOf = (id: number) => store.vaults.find(v => v.id === id)?.name;
+/** The first question is how someone wants to join. Most people never need to know what a wallet app is. */
 async function join(): Promise<boolean> {
-  const varial = await findVarial();
-  const choice = await ask(`<h2>Connect a wallet</h2><p>Your wallet holds your money and approves every step. We never see its secret key.</p><div class="st">
+  if (!(await canPasskey())) return joinWithApp();
+  const choice = await ask(`<h2>Join Breakday</h2><p>No app and no password. To move your money, you ${await unlockWord()}.</p><div class="st"><button class="pill dark big full" data-x="new" autofocus>Join</button><button class="pill soft big full" data-x="back">I’ve joined before</button><button class="pill soft big full" data-x="app">Use a wallet app</button><button class="pill soft big full" data-x="sample">Just look around</button></div><small>Only you hold the key. We can’t see it, move your money, or reset it for you. Test money only.</small>`);
+  if (choice === 'sample') { location.hash = '#vaults'; return false; }
+  if (choice === 'app') return joinWithApp();
+  if (choice !== 'new' && choice !== 'back') return false;
+  let alone = false;
+  const r = await run('One moment.', async () => {
+    const p = await import('./passkey');
+    if (choice === 'back') return p.find(nameOf);
+    const made = await p.create(nameOf);
+    alone = !made.synced;
+    return made.wallet;
+  });
+  if (!r.ok) return false;
+  backed = false;
+  if (!(await settle(r.value))) return false;
+  // Nothing will copy this key to their next phone, so a copy of their own matters from the first minute.
+  if (alone) await keepCopy('This device keeps your key to itself. If you lose the device, only a copy can open your savings.');
+  return true;
+}
+/** Shows the key once, to its owner, after they unlock it. */
+async function keepCopy(why = 'Your phone’s maker keeps your key safe and brings it to your next phone. A copy is for the day you lose that account too, or want to leave Breakday.'): Promise<void> {
+  const w = wallet;
+  if (w?.name !== 'passkey') return;
+  if ((await ask(`<h2>Keep a copy of your key</h2><p>${why}</p><p>Anyone who has the copy can take your money. Do this alone, and never send it to anyone. We’ll never ask for it.</p><div class="st"><button class="pill dark big full" data-x="yes">Show my key</button><button class="pill soft big full" data-x="no">Not now</button></div><small>Next, ${await unlockWord()}.</small>`)) !== 'yes') return;
+  const r = await run('One moment.', async () => (await import('./passkey')).reveal(w));
+  $('#toast').classList.remove('on');
+  if (!r.ok) return;
+  const done = await ask(`<h2>Your key</h2><p>Write it on paper, or save it in a password manager. Not in a chat, an email or a photo.</p><p class="key" translate="no">${esc(r.value.match(/.{1,4}/g)!.join(' '))}</p><div class="st"><button class="pill dark big full" data-x="saved">I’ve saved it</button><button class="pill soft big full" data-x="no">Close</button></div><small>It opens your savings in any Stellar wallet, even if Breakday is gone.</small>`);
+  $('#sheet').innerHTML = '';
+  if (done === 'saved') { backed = true; remember(w); refreshView(); say('Good. Keep it somewhere safe.'); }
+}
+async function settle(w: Wallet): Promise<boolean> {
+  $('#toast').classList.remove('on');
+  wallet = w;
+  store = await onChain(w);
+  example();
+  remember(w);
+  await load();
+  return loaded;
+}
+async function joinWithApp(): Promise<boolean> {
+  const varial = await findVarial(), lost = elsewhere() && !location.hostname.endsWith('.0.0.1');
+  const choice = await ask(`<h2>Use a wallet app</h2><p>Your wallet holds your money and approves every step. We never see its secret key.</p><div class="st">
     ${varial ? '<button class="pill dark big full" data-x="varial">Varial</button>' : ''}<button class="pill ${varial ? 'soft' : 'dark'} big full" data-x="albedo">Albedo, works in any browser</button>
-    <button class="pill soft big full" data-x="sample">Just look around</button></div><small>${varial ? '' : 'Use Freighter? It’s called Varial now. <a class="txt" href="https://varialwallet.com" target="_blank" rel="noopener">Get it here</a>, then refresh. '}Test money only. Never use a wallet that holds real money you can’t lose.</small>`);
+    <button class="pill soft big full" data-x="sample">Just look around</button></div><small>${lost ? 'To join with your face or fingerprint instead, open <a class="txt" href="https://usedaybreak.org">usedaybreak.org</a>. ' : ''}${varial ? '' : 'Use Freighter? It’s called Varial now. <a class="txt" href="https://varialwallet.com" target="_blank" rel="noopener">Get it here</a>, then refresh. '}Test money only. Never use a wallet that holds real money you can’t lose.</small>`);
   if (choice === 'sample') { location.hash = '#vaults'; return false; }
   if (choice !== 'varial' && choice !== 'albedo') return false;
   const r = await run('Waiting for your wallet.', () => connect(choice));
-  $('#toast').classList.remove('on');
-  if (!r.ok) return false;
-  wallet = r.value;
-  store = await onChain(wallet);
-  example();
-  remember(r.value);
-  await load();
-  return loaded;
+  return r.ok && settle(r.value);
 }
 /** Makes sure there is a connected wallet with test USDC in it. */
 async function ready(): Promise<boolean> {
   if (store.sample && !(await join())) return false;
   if (store.state === 'ready' && store.wallet > 0n) return true;
-  const choice = await ask(`<h2>Get test money</h2><p>Your wallet has no test USDC yet. We’ll set it up and swap some free test money for 50 test USDC.</p><div class="st"><button class="pill dark big full" data-x="get" autofocus>Get 50 test USDC</button><button class="pill soft big full" data-x="no">Not now</button></div><small>It isn’t real money and can’t be spent anywhere.</small>`);
+  // A passkey asks the same question itself.
+  const choice = wallet?.name === 'passkey' ? 'get' : await ask(`<h2>Get test money</h2><p>Your wallet has no test USDC yet. We’ll set it up and swap some free test money for 50 test USDC.</p><div class="st"><button class="pill dark big full" data-x="get" autofocus>Get 50 test USDC</button><button class="pill soft big full" data-x="no">Not now</button></div><small>It isn’t real money and can’t be spent anywhere.</small>`);
   if (choice !== 'get') return false;
   const r = await run(APPROVE, () => store.getTestMoney());
   if (r.ok) say(`You have ${usd(store.wallet)} to save`);
@@ -144,8 +185,8 @@ async function ready(): Promise<boolean> {
 }
 const HOME: Record<string, string> = { vault: 'vaults', coach: 'vaults', ideas: 'vaults', groups: 'vaults', group: 'vaults', gifts: 'vaults' };
 function bar(): void {
-  $('#nav-wallet').textContent = store.sample ? 'Connect' : loaded ? shown(store.wallet) : '…';
-  $('#nav-wallet').setAttribute('aria-label', store.sample ? 'Connect a wallet' : 'Your wallet');
+  $('#nav-wallet').textContent = store.sample ? 'Join' : loaded ? shown(store.wallet) : '…';
+  $('#nav-wallet').setAttribute('aria-label', store.sample ? 'Join Breakday' : 'Your wallet');
   $('#chip').textContent = store.sample && view !== 'home' && view !== 'friend' && !(view === 'new' && draft.live) ? 'Sample' : 'Testnet';
   $('#nav-me').innerHTML = avatar('sm');
   const news = loaded && view !== 'home' ? notices(scene(), letters).filter(n => n.at > prefs.noticesSeenAt * 1000).length : 0;
@@ -157,11 +198,17 @@ function bar(): void {
 $('#nav-wallet').addEventListener('click', async () => {
   if (store.sample) { if (await join()) location.hash = '#vaults'; return; }
   const a = store.address!;
-  const choice = await ask(`<h2>${shown(store.wallet)}</h2><p>Test USDC in your wallet, ready to save${about(store.wallet) ? `, ${about(store.wallet)}` : ''}.</p><p class="soft" title="${esc(a)}">${esc(a.slice(0, 6))}…${esc(a.slice(-6))}</p><div class="st"><button class="pill dark big full" data-x="ok" autofocus>Done</button>${store.wallet < units(5) ? '<button class="pill soft big full" data-x="get">Get test money</button>' : ''}${mailOn ? '<button class="pill soft big full" data-x="mail">Reminders and privacy</button>' : ''}<button class="pill soft big full" data-x="out">Disconnect</button></div>`);
+  const choice = await ask(`<h2>${shown(store.wallet)}</h2><p>Test USDC in your wallet, ready to save${about(store.wallet) ? `, ${about(store.wallet)}` : ''}.</p><p class="soft" title="${esc(a)}">${esc(a.slice(0, 6))}…${esc(a.slice(-6))}</p><div class="st"><button class="pill dark big full" data-x="ok" autofocus>Done</button>${store.wallet < units(5) ? '<button class="pill soft big full" data-x="get">Get test money</button>' : ''}${wallet?.name === 'passkey' ? `<button class="pill soft big full" data-x="copy">${backed ? 'See my key again' : 'Keep a copy of my key'}</button>` : ''}${mailOn ? '<button class="pill soft big full" data-x="mail">Reminders and privacy</button>' : ''}<button class="pill soft big full" data-x="out">${wallet?.name === 'passkey' ? 'Leave this device' : 'Disconnect'}</button></div>`);
   if (choice === 'get') { const r = await run(APPROVE, () => store.getTestMoney()); if (r.ok) { say(`You have ${usd(store.wallet)} to save`); route(); } }
   if (choice === 'mail') await reminders();
-  if (choice === 'out') leave();
+  if (choice === 'copy') await keepCopy();
+  if (choice === 'out') await goodbye();
 });
+/** With a passkey, leaving only forgets the address here. The key stays with the device's own passkeys. */
+async function goodbye(): Promise<void> {
+  if (wallet?.name === 'passkey' && (await ask(`<h2>Leave this device?</h2><p>Your savings stay where they are. To come back, press Join, then “I’ve joined before”.</p>${backed ? '' : '<p>Don’t delete the Breakday passkey from this device. Without it, or a copy of your key, nobody can open your savings.</p>'}<div class="st"><button class="pill dark big full" data-x="no">Stay</button><button class="pill soft big full" data-x="yes">Leave</button></div>`)) !== 'yes') return;
+  leave();
+}
 function leave(): void {
   { stopTaps().catch(() => {}); if (serviceOn) api.signOut().catch(() => {}); remember(null); drop(); store = new SampleStore(); wallet = null; forget('out'); example(); loaded = true; stale(); location.hash = '#home'; route(); }
 }
@@ -173,7 +220,7 @@ let mailOn = false;
 let desk: Desk = serviceOn ? 'out' : 'off', me: Me | null = null, friends = new Map<number, Friend>();
 const extras = new Map<number, { notes: Note[]; history: Moment[] }>();
 let activity: { moments: Happened[]; partial: boolean } | null = null, letters: Letter[] = [], plans: Plan[] = [], skips: Skip[] = [];
-const scene = (): Scene => ({ store, ready: isReady, moments: store instanceof SampleStore ? store.moments() : activity?.moments ?? null, partial: activity?.partial ?? false, signedIn: desk === 'in', canSignIn: !store.sample && desk !== 'off', mail: mailOn, plans, skips });
+const scene = (): Scene => ({ store, ready: isReady, moments: store instanceof SampleStore ? store.moments() : activity?.moments ?? null, partial: activity?.partial ?? false, signedIn: desk === 'in', canSignIn: !store.sample && desk !== 'off', mail: mailOn, plans, skips, key: wallet?.name !== 'passkey' ? null : backed ? 'kept' : 'unkept' });
 /** Stellar confirms first, and our service hears about it a few seconds later. */
 let hearing = 0;
 function hearSoon(): void { if (desk !== 'in') return; clearTimeout(hearing); hearing = window.setTimeout(() => { void recall(); }, 9000); }
@@ -253,9 +300,10 @@ async function signIn(): Promise<boolean> {
   if (desk === 'in') return true;
   const w = wallet;
   if (!w) return false;
-  const choice = await ask('<h2>Sign in</h2><p>Your wallet will ask you to sign a short request. It proves the wallet is yours. It can’t move money, and it costs nothing.</p><div class="st"><button class="pill dark big full" data-x="yes" autofocus>Sign in with your wallet</button><button class="pill soft big full" data-x="no">Not now</button></div>');
+  // A passkey shows this request itself, in its own words.
+  const choice = w.name === 'passkey' ? 'yes' : await ask('<h2>Sign in</h2><p>Your wallet will ask you to sign a short request. It proves the wallet is yours. It can’t move money, and it costs nothing.</p><div class="st"><button class="pill dark big full" data-x="yes" autofocus>Sign in with your wallet</button><button class="pill soft big full" data-x="no">Not now</button></div>');
   if (choice !== 'yes') return false;
-  const r = await run('Approve the sign-in in your wallet.', () => api.signIn(w));
+  const r = await run(w.name === 'passkey' ? 'Signing you in.' : 'Approve the sign-in in your wallet.', () => api.signIn(w));
   if (r.ok) await meet();
   return r.ok && (desk as Desk) === 'in';
 }
@@ -510,11 +558,11 @@ function showGroups(): void {
   if (view !== 'group') return;
   const g = theGroup();
   if (g) $('#v-group').innerHTML = groupPage(g);
-  else if (loaded && store.sample) $('#v-group').innerHTML = '<h1>Your group</h1><p class="lead">Connect the wallet you joined with to see it.</p><div class="row go"><a class="pill card2 big" href="#groups">Look at a sample group</a></div>';
+  else if (loaded && store.sample) $('#v-group').innerHTML = '<h1>Your group</h1><p class="lead">Join, or come back the way you joined, to see it.</p><div class="row go"><a class="pill card2 big" href="#groups">Look at a sample group</a></div>';
   else if (loaded && groups && desk === 'in') location.hash = '#groups';
   else $('#v-group').innerHTML = groupsPage(scene(), null);
 }
-const NOT_HERE = 'This is the sample. Connect a wallet to do it for real.';
+const NOT_HERE = 'This is the sample. Press Join to do it for real.';
 /** Reads the parts of a group form that are on screen. Answers with a problem, or fills `into`. */
 function readGroup(into: { plan?: GroupPlan; me?: InGroup }): string | null {
   const get = (n: string) => document.querySelector<HTMLInputElement>(`#sheet [name=${n}]`);
@@ -616,7 +664,7 @@ async function letIn(v: Vault): Promise<void> {
   if (r.ok) await sharePot(store.vaults.find(y => y.id === v.id)!);
 }
 async function sharePot(v: Vault): Promise<void> {
-  if (store.sample) return say('In the sample there’s nobody to send it to. Connect a wallet to get a real link.', 5000);
+  if (store.sample) return say('In the sample there’s nobody to send it to. Press Join to get a real link.', 5000);
   if (!(await signIn())) return;
   let p = pots.find(y => y.vaultId === v.id);
   if (!p) {
@@ -664,7 +712,7 @@ async function addToPot(token: string): Promise<void> {
 function showGifts(): void { if (view === 'gifts') $('#v-gifts').innerHTML = loaded ? giftsPage(scene(), store.sample ? [{ giftId: 0, link: '', fromName: 'You', text: '', occasion: 'birthday' }] : cards) : failed ? RETRY : WAIT; }
 $('#v-gifts').addEventListener('click', e => { if ((e.target as Element).closest('[data-retry]')) void load(); });
 async function receive(): Promise<void> {
-  if (store.sample) return say('Connect your wallet first, so the gift knows where to go.', 5000);
+  if (store.sample) return say('Press Join first, so the gift knows where to go.', 5000);
   if (store.state !== 'ready' && !(await ready())) return;
   await offer('Receive a gift', 'Send this to the person who wants to give you something. It only has your wallet’s address, which can’t be used to take your money.', `give-${store.address!}`, 'If you’d like to send me a gift on Breakday, this link knows my wallet.');
 }
@@ -841,7 +889,8 @@ document.addEventListener('click', async e => {
   if (act === 'mail') { await reminders(); refreshView(); }
   if (act === 'erase') await eraseAll();
   if (act === 'reset') { forgetPrefs(); refreshView(); say('Cleared'); }
-  if (act === 'out') leave();
+  if (act === 'out') await goodbye();
+  if (act === 'keep-copy') await keepCopy();
   if (act === 'again') await load();
   if (act === 'install') await putOnPhone();
   if (act === 'taps-on') await tapsOn();
@@ -1067,9 +1116,9 @@ function start(focus?: string): void {
     rule: () => ['What if you need it sooner?', ruleStep(d.rule, d.percent, daysAway())],
     friend: () => ['Who’s your one friend?', `<input type="text" id="d-friend" aria-label="Your friend’s first name" placeholder="Their first name" maxlength="14" autocomplete="off" value="${esc(d.friend)}"><p>They’ll only hear from us if you ask to open it early. They can never touch the money.${mailOn ? '' : ' This part is coming soon.'}</p>`],
     first: () => ['How much goes in first?', `<div class="quick">${PRESETS.map(a => `<button type="button" data-first="${a}" ${pressed(units(a) === d.first)}>$${a}</button>`).join('')}</div>${typeRow('first', d.first)}<p>You can add more whenever you like.</p>`],
-    lock: () => ['Check it, then shut it', `<dl class="check">${([['For', esc(draftName())], ['Goal', usd(d.target)], ['Opens', full(d.open)], ['Goes in now', `${usd(d.first)}${local(d.first) ? `, about ${local(d.first)}` : ''}`], ...(d.plan ? [['Your plan', `${usd(d.plan.amount)} ${everyText(d.plan)}${d.plan.step ? `, growing by ${usd(d.plan.step)}` : ''}`]] as const : []), ['Need it sooner?', sooner(d.rule, d.percent)], ['Breakday’s fee', 'None']] as const).map(([t, x]) => `<div><dt>${t}</dt><dd>${x}</dd></div>`).join('')}</dl>${d.rule === 'strict' ? `<label class="sure"><input type="checkbox" id="d-sure" ${d.sure ? 'checked' : ''}><span>I understand that nothing can come out before ${full(d.open)}, even in an emergency.</span></label>` : ''}<p>You can’t change the date or the kind of lock after this, and nobody can open it for you. The name, dates and amounts are public on Stellar. It’s test money.</p>${{ wallet: '<p class="soon">Your plan is saved. Connect a wallet to lock it.</p>', money: `<p class="soon">Your wallet needs ${usd(d.first)} of test USDC first.</p>`, none: '' }[missing() ?? 'none']}`],
+    lock: () => ['Check it, then shut it', `<dl class="check">${([['For', esc(draftName())], ['Goal', usd(d.target)], ['Opens', full(d.open)], ['Goes in now', `${usd(d.first)}${local(d.first) ? `, about ${local(d.first)}` : ''}`], ...(d.plan ? [['Your plan', `${usd(d.plan.amount)} ${everyText(d.plan)}${d.plan.step ? `, growing by ${usd(d.plan.step)}` : ''}`]] as const : []), ['Need it sooner?', sooner(d.rule, d.percent)], ['Breakday’s fee', 'None']] as const).map(([t, x]) => `<div><dt>${t}</dt><dd>${x}</dd></div>`).join('')}</dl>${d.rule === 'strict' ? `<label class="sure"><input type="checkbox" id="d-sure" ${d.sure ? 'checked' : ''}><span>I understand that nothing can come out before ${full(d.open)}, even in an emergency.</span></label>` : ''}<p>You can’t change the date or the kind of lock after this, and nobody can open it for you. The name, dates and amounts are public on Stellar. It’s test money.</p>${{ wallet: '<p class="soon">Your plan is saved. Joining takes a minute.</p>', money: `<p class="soon">Your wallet needs ${usd(d.first)} of test USDC first.</p>`, none: '' }[missing() ?? 'none']}`],
   }[s]() as [string, string];
-  const need = missing(), next = s === 'lock' && need ? `<button type="button" class="pill white big" data-do="get">${need === 'wallet' ? 'Connect a wallet' : 'Get test money'}</button>` : s === 'lock' ? `<button class="hold" id="shut-it" type="button" ${d.rule === 'strict' && !d.sure ? 'disabled' : ''}><i></i><span>Hold to lock</span></button>` : `<button type="button" class="pill white big" data-do="next" ${s === 'kind' && !draftName() ? 'disabled' : ''}>${s === 'friend' && !d.friend.trim() ? 'Skip for now' : 'Next'}</button>`;
+  const need = missing(), next = s === 'lock' && need ? `<button type="button" class="pill white big" data-do="get">${need === 'wallet' ? 'Join to lock it' : 'Get test money'}</button>` : s === 'lock' ? `<button class="hold" id="shut-it" type="button" ${d.rule === 'strict' && !d.sure ? 'disabled' : ''}><i></i><span>Hold to lock</span></button>` : `<button type="button" class="pill white big" data-do="next" ${s === 'kind' && !draftName() ? 'disabled' : ''}>${s === 'friend' && !d.friend.trim() ? 'Skip for now' : 'Next'}</button>`;
   low.innerHTML = `<h1>${question}</h1>${body}<div class="nav2">${at ? '<button type="button" class="pill glass big" data-do="back">Back</button>' : ''}${next}</div><div class="steps" role="img" aria-label="Step ${at + 1} of ${all.length}">${all.map((_, i) => `<i class="${i <= at ? 'on' : ''}"></i>`).join('')}</div>`;
   low.classList.remove('in');
   if (!focus) { if (scrollY) scrollTo({ top: 0, behavior: 'instant' }); void low.offsetWidth; low.classList.add('in'); }
@@ -1381,15 +1430,18 @@ example();
 startHome();
 setTimeout(findVarial, 600);
 try {
-  const saved = JSON.parse(localStorage.getItem(SAVED) ?? 'null') as { name?: unknown; address?: unknown } | null;
-  if (saved && (saved.name === 'varial' || saved.name === 'albedo') && typeof saved.address === 'string' && /^G[A-Z2-7]{55}$/.test(saved.address)) {
-    wallet = restore(saved.name, saved.address);
+  const saved = JSON.parse(localStorage.getItem(SAVED) ?? 'null') as { name?: unknown; address?: unknown; credential?: unknown; backed?: unknown } | null;
+  if (saved && (saved.name === 'varial' || saved.name === 'albedo' || (saved.name === 'passkey' && typeof saved.credential === 'string' && /^[\w-]{16,1400}$/.test(saved.credential))) && typeof saved.address === 'string' && /^G[A-Z2-7]{55}$/.test(saved.address)) {
+    const { name, address } = saved, credential = saved.credential as string;
+    backed = saved.backed === true;
     loaded = false;
-    void onChain(wallet).then(s => { store = s; example(); return load(); }).catch(() => { failed = !fallBack(); stale(); route(); });
+    const back = name === 'passkey' ? import('./passkey').then(p => p.passkeyWallet(address, credential, nameOf)) : Promise.resolve(restore(name as 'varial' | 'albedo', address));
+    void back.then(w => { wallet = w; return onChain(w); }).then(s => { store = s; example(); return load(); }).catch(() => { failed = !fallBack(); stale(); route(); });
   }
 } catch { /* start fresh */ }
 route();
 if (import.meta.env.MODE === 'test') Object.assign(window, {
   useStore: (s: Store, sign?: Wallet['sign']) => { store = s; example(); wallet = sign ? { name: 'albedo', address: s.address!, sign } : null; loaded = true; route(); void meet(); },
+  theWallet: () => wallet,
   useWallet: async (address: string, sign: Wallet['sign']) => { wallet = { name: 'albedo', address, sign }; store = await onChain(wallet); example(); await load(); },
 });

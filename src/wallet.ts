@@ -1,10 +1,13 @@
 import { config } from './config';
 import { Shown } from './types';
 
-export type WalletName = 'varial' | 'albedo';
+export type WalletName = 'varial' | 'albedo' | 'passkey';
+type AppName = Exclude<WalletName, 'passkey'>;
 export interface Wallet {
   name: WalletName;
   address: string;
+  /** Which passkey it is. Not a secret: it only helps the device find the right one. */
+  credential?: string;
   sign(xdr: string): Promise<string>;
 }
 
@@ -30,7 +33,7 @@ async function onTestnet(): Promise<void> {
   }
 }
 
-export async function connect(name: WalletName): Promise<Wallet> {
+export async function connect(name: AppName): Promise<Wallet> {
   if (name === 'varial') {
     const { requestAccess } = await varial();
     const r = await requestAccess();
@@ -47,7 +50,7 @@ export async function connect(name: WalletName): Promise<Wallet> {
 }
 
 /** Rebuilds a wallet from what was remembered. It can only ask, never sign by itself. */
-export function restore(name: WalletName, address: string): Wallet {
+export function restore(name: AppName, address: string): Wallet {
   return {
     name,
     address,

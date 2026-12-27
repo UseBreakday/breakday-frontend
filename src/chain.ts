@@ -125,19 +125,19 @@ export class ChainStore implements Store {
     const result = await this.server.pollTransaction(sent.hash, { attempts: 45, sleepStrategy: () => 1500 });
     if (result.status === rpc.Api.GetTransactionStatus.SUCCESS) return result;
     if (result.status === rpc.Api.GetTransactionStatus.FAILED) throw new Shown('It didn’t go through. Your money hasn’t moved.');
-    throw new Shown('We’re not sure that went through yet. Wait a minute and refresh before you try again.');
+    throw new Shown('We’re not sure that went through yet. Wait two minutes and refresh before you try again.');
   }
 
   /** Stellar's id for the last thing that was confirmed. */
   private last = '';
   private async call<T>(id: string, method: string, ...args: xdr.ScVal[]): Promise<T> {
     const source = await this.server.getAccount(this.address);
-    const tx = this.builder(source).addOperation(new Contract(id).call(method, this.me, ...args)).setTimeout(60).build();
+    const tx = this.builder(source).addOperation(new Contract(id).call(method, this.me, ...args)).setTimeout(120).build();
     const sim = await this.server.simulateTransaction(tx);
     if (rpc.Api.isSimulationError(sim)) throw new Shown(explain(sim.error));
     if (rpc.Api.isSimulationRestore(sim)) await this.restore(source, sim);
     const ready = rpc.Api.isSimulationRestore(sim) ? await this.server.prepareTransaction(
-      this.builder(await this.server.getAccount(this.address)).addOperation(new Contract(id).call(method, this.me, ...args)).setTimeout(60).build(),
+      this.builder(await this.server.getAccount(this.address)).addOperation(new Contract(id).call(method, this.me, ...args)).setTimeout(120).build(),
     ) : rpc.assembleTransaction(tx, sim).build();
     const done = await this.send(ready);
     this.last = done.txHash;
@@ -148,7 +148,7 @@ export class ChainStore implements Store {
   private async restore(source: Account, sim: rpc.Api.SimulateTransactionRestoreResponse) {
     const fresh = await this.server.getAccount(source.accountId());
     const tx = new TransactionBuilder(fresh, { fee: (Number(BASE_FEE) + Number(sim.restorePreamble.minResourceFee)).toString(), networkPassphrase: config.passphrase })
-      .setSorobanData(sim.restorePreamble.transactionData.build()).addOperation(Operation.restoreFootprint({})).setTimeout(60).build();
+      .setSorobanData(sim.restorePreamble.transactionData.build()).addOperation(Operation.restoreFootprint({})).setTimeout(120).build();
     await this.send(tx);
   }
 

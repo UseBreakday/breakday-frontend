@@ -64,7 +64,7 @@ export function addPage(p: PotView | null, problem: string, d: { amount: string;
     <input type="text" id="g-amount" inputmode="decimal" autocomplete="off" aria-label="Or type an amount in dollars" placeholder="Or type an amount" value="${esc(d.amount)}">
     <input type="text" id="g-name" maxlength="40" autocomplete="name" aria-label="Your name, or a nickname" placeholder="Your name (optional)" value="${esc(d.name)}">
     <input type="text" id="g-text" maxlength="280" autocomplete="off" aria-label="A message" placeholder="A message (optional)" value="${esc(d.text)}">
-    <button type="button" class="pill white big" data-go="add">${wallet ? 'Add it' : 'Connect a wallet to add'}</button><p class="tiny">Test money only. Your wallet’s address and the amount are public on Stellar.</p>`;
+    <button type="button" class="pill white big" data-go="add">${wallet ? 'Add it' : 'Join to add'}</button><p class="tiny">Test money only. Your wallet’s address and the amount are public on Stellar.</p>`;
 }
 
 /* Gifts */
@@ -85,6 +85,6 @@ export function giftPage(g: GiftView | null, problem: string, me: string | null)
   if (g.state === 'accepted') return `<h1>${o.line}</h1>${words}<p>From ${from}. It’s been accepted. ${when}</p><a class="pill white big" href="#vaults">See your vaults</a>`;
   const wrong = me !== null && me !== g.recipient;
   return `<h1>${o.line}</h1>${words}<p>${from} locked ${usd(g.amount)}${local(g.amount) ? `, about ${local(g.amount)},` : ''} for you. ${when} ${g.rule === 'strict' ? 'It can’t be opened before then.' : 'If you need it sooner, you ask and wait two days.'}</p>
-    ${wrong ? `<p class="soon">This gift is for the wallet ${esc(brief(g.recipient))}. You’re using ${esc(brief(me))}.</p>` : ''}<button type="button" class="pill white big" data-go="${me === null ? 'gift-wallet' : 'gift'}" ${wrong ? 'disabled' : ''}>${me === null ? 'Connect your wallet' : 'Accept it'}</button><p class="tiny">Once you accept, it’s yours, and only your wallet can open it. It’s test money.</p>`;
+    ${wrong ? `<p class="soon">This gift is for the wallet ${esc(brief(g.recipient))}. You’re using ${esc(brief(me))}.</p>` : ''}<button type="button" class="pill white big" data-go="${me === null ? 'gift-wallet' : 'gift'}" ${wrong ? 'disabled' : ''}>${me === null ? 'Join to accept it' : 'Accept it'}</button><p class="tiny">Once you accept, it’s yours, and only your wallet can open it. It’s test money.</p>`;
 }
 export const early = (v: Vault): boolean => canAsk(v) && !v.earlyAt;

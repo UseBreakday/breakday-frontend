@@ -114,7 +114,7 @@ test('joining a group needs a press, and a dead link says so', async ({ page }) 
   await page.goto(`/#join-${TOKEN}`);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Join “Trip”?');
   await expect(page.locator('#friend-low')).toContainText('2 people are saving $1,000');
-  await expect(page.getByRole('button', { name: 'Connect a wallet' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Join Breakday first' })).toBeVisible();
   await real(page);
   await page.getByRole('button', { name: 'Join', exact: true }).click();
   expect(joined).toBe(false);
@@ -134,7 +134,7 @@ test('the sample has a group and a year to look back on, and can hide amounts', 
   await page.getByRole('group', { name: 'Cheer Tobi on' }).getByRole('button', { name: 'Send clap' }).click();
   await expect(page.locator('#toast')).toContainText('sent');
   await page.goto(`/#group-${ID}`);
-  await expect(page.locator('#v-group')).toContainText('Connect the wallet you joined with');
+  await expect(page.locator('#v-group')).toContainText('come back the way you joined');
   await page.goto('/#wrapped');
   await page.getByRole('button', { name: 'Next' }).click();
   await expect(page.locator('#wrap-mid')).toContainText('$');
