@@ -163,3 +163,15 @@ test('real history needs a sign-in, and then fills the dashboard from the servic
   await page.getByLabel('What should we call you?').blur();
   await expect.poll(() => saved.at(-1)?.displayName).toBe('New');
 });
+
+test('receipts are off until asked for, and the profile says what they need', async ({ page }) => {
+  await start(page);
+  await page.goto('/#profile');
+  const receipts = page.locator('[data-pref=receipts]');
+  await expect(receipts).not.toBeChecked();
+  await expect(page.locator('#v-profile')).toContainText('Email only. It shows the amount');
+  await receipts.click();
+  await expect(receipts).toBeChecked();
+  await page.reload();
+  await expect(receipts).toBeChecked();
+});

@@ -437,7 +437,7 @@ $('#v-profile').addEventListener('change', e => {
   const f = e.target as HTMLInputElement, name = f.dataset.pref, n = prefs.notify;
   if (!name) return;
   let change: Partial<Prefs> = {};
-  if (name === 'before' || name === 'day' || name === 'messages' || name === 'plans' || name === 'added') change = { notify: { ...n, [name]: f.checked } };
+  if (name === 'before' || name === 'day' || name === 'messages' || name === 'plans' || name === 'added' || name === 'receipts') change = { notify: { ...n, [name]: f.checked } };
   else if (name === 'quiet') change = { notify: { ...n, quiet: f.checked ? { from: 22, to: 7 } : null } };
   else if (name === 'quietFrom' || name === 'quietTo') change = { notify: { ...n, quiet: { from: 22, to: 7, ...n.quiet, [name === 'quietFrom' ? 'from' : 'to']: Number(f.value) } } };
   else if (name === 'monthlyGoal') {
@@ -457,7 +457,8 @@ $('#v-profile').addEventListener('change', e => {
     refreshView();
     if (on) document.querySelector<HTMLElement>(`#v-profile [data-pref="${on}"]`)?.focus({ preventScroll: true });
   }));
-  if (f.type !== 'checkbox') say('Saved');
+  if (name === 'receipts' && f.checked && !store.sample && !me?.emailVerified) say(me?.email ? 'Saved. Press the link we emailed you to start getting receipts.' : 'Saved. Add your email below to get receipts.', 5000);
+  else if (f.type !== 'checkbox') say('Saved');
 });
 
 /* Add money from anywhere */
