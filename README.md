@@ -35,7 +35,7 @@ With the [backend](https://github.com/UseBreakday/breakday-backend) connected, y
 - Save with a group. Everyone keeps their own vault, and a group never holds money
 - Put it on your phone like an app, look at your vaults without internet, and get notifications that never show amounts
 - Look back on your year in a few cards, and share one with the amounts hidden
-- Get an email before a vault opens
+- Get an email before a vault opens, and a receipt each time you save if you ask for one
 - See everything that happened to a vault
 - Erase all of it
 
