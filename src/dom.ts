@@ -47,6 +47,9 @@ export function ask(html: string, check?: (pressed: string) => string | null): P
     // The browser reports a close a moment late, so one from the dialog before must not close this one.
     box.onclose = () => { if (!box.open) done(null); };
     box.showModal();
+    // On a phone, landing in a field would raise the keyboard over the sheet before anyone has read it.
+    const title = box.querySelector<HTMLElement>('h2');
+    if (title && matchMedia('(pointer: coarse)').matches && !box.querySelector('[autofocus]')) { title.tabIndex = -1; title.focus(); }
   });
 }
 
