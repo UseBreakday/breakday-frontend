@@ -1,3 +1,4 @@
+import { acceptReferral, founding, stopFounding } from './founding';
 import './style.css';
 import { api, serviceOn, SignedOut, type InGroup, type Friend, type Me, type Moment, type Note, type Visit } from './api';
 import { DAY, count, daysUntil, fromIso, full, iso, nextDate, plus, short, today, untilText, withTime } from './dates';
@@ -188,7 +189,7 @@ const HOME: Record<string, string> = { vault: 'vaults', coach: 'vaults', ideas: 
 function bar(): void {
   $('#nav-wallet').textContent = store.sample ? 'Join' : loaded ? shown(store.wallet) : '…';
   $('#nav-wallet').setAttribute('aria-label', store.sample ? 'Join Breakday' : 'Your wallet');
-  $('#chip').textContent = store.sample && view !== 'home' && view !== 'friend' && !(view === 'new' && draft.live) ? 'Sample' : 'Testnet';
+  $('#chip').textContent = store.sample && view !== 'home' && view !== 'founding' && view !== 'friend' && !(view === 'new' && draft.live) ? 'Sample' : 'Testnet';
   $('#nav-me').innerHTML = avatar('sm');
   const news = loaded && view !== 'home' ? notices(scene(), letters).filter(n => n.at > prefs.noticesSeenAt * 1000).length : 0;
   for (const dot of document.querySelectorAll<HTMLElement>('.bell i')) { dot.hidden = !news; dot.textContent = news > 9 ? '9+' : String(news); }
@@ -1030,7 +1031,7 @@ function vault(): void {
   const short = amount > store.wallet;
   const add = `<div class="card"><h3>Add money</h3><div class="amts" role="group" aria-label="How much to add">${PRESETS.map(a => `<button type="button" data-amt="${a}" aria-pressed="${!typed && units(a) === amount}">$${a}</button>`).join('')}</div><input class="type" id="v-amt" inputmode="decimal" autocomplete="off" aria-label="Or type an amount in dollars" placeholder="Or type an amount" value="${esc(typed)}"><button class="pill dark big full" data-do="add" ${short ? 'disabled' : ''}>${addText()}</button>${store.sample ? '' : '<button type="button" class="quiet more" data-act="money-in">Put money in your wallet</button>'}</div>`;
   const early = v.earlyAt && !day ? `<div class="card"><h3>Opens early, ${esc(withTime(v.earlyAt))}</h3><p class="soft">You can still change your mind.</p><button class="pill dark" style="margin-top:14px" data-do="undo">Keep it shut</button></div>` : '';
-  side.innerHTML = head + (day ? `<div class="card"><h3>${v.earlyAt && v.openAt > Date.now() ? 'Your wait is over' : 'You made it'}</h3><p class="soft">Press and hold “Hold to open”. All ${shown(v.saved)} goes straight to your wallet.</p></div>` : early + add + planOf(v) + outCard(v) + addedCard(v, pots.find(p => p.vaultId === v.id), added, store.sample || v.id >= SECOND) + friendCard(v) + facts(v)) + log(v)
+  side.innerHTML = head + (serviceOn && !store.sample ? '<a class="pill soft full" href="#founding">Founding 100 · Progress & feedback</a>' : '') + (day ? `<div class="card"><h3>${v.earlyAt && v.openAt > Date.now() ? 'Your wait is over' : 'You made it'}</h3><p class="soft">Press and hold “Hold to open”. All ${shown(v.saved)} goes straight to your wallet.</p></div>` : early + add + planOf(v) + outCard(v) + addedCard(v, pots.find(p => p.vaultId === v.id), added, store.sample || v.id >= SECOND) + friendCard(v) + facts(v)) + log(v)
     + (day || v.earlyAt || !canAsk(v) ? '' : '<button class="pill soft big full" data-do="early" style="background:var(--card)">Ask to open it early</button>')
     + (store.sample && !day ? `<p class="demo">Only in the sample: <button data-do="skip">${v.earlyAt ? 'skip the two days' : 'skip to the day'}</button></p>` : '');
   if (day) hold($('#open-it'), p => {
@@ -1421,11 +1422,14 @@ $('#friend-low').addEventListener('click', async e => {
 });
 
 /* Pages */
-const VIEWS = ['home', 'vaults', 'vault', 'new', 'friend', 'insights', 'notices', 'profile', 'coach', 'ideas', 'groups', 'group', 'gifts', 'wrapped'] as const;
+const VIEWS = ['home', 'founding', 'vaults', 'vault', 'new', 'friend', 'insights', 'notices', 'profile', 'coach', 'ideas', 'groups', 'group', 'gifts', 'wrapped'] as const;
 let view: (typeof VIEWS)[number] | '' = '', asked: number | null = null;
 function route(): void {
   if ($<HTMLDialogElement>('#sheet').open) $<HTMLDialogElement>('#sheet').close();
   const hash = location.hash.slice(1) || 'home', site = hash === 'home' || hash === 'plan';
+  if (view === 'founding') stopFounding();
+  const referral = /^founding-([\w-]{32})$/.exec(hash);
+  if (referral) { acceptReferral(referral[1]!); history.replaceState(null, '', '#founding'); return route(); }
   const mailed = /^(friend|stop|confirm|join|add|gift)-([\w-]{32})$/.exec(hash), club = /^group-([0-9a-f-]{36})$/.exec(hash), giveTo = /^give-(G[A-Z2-7]{55})$/.exec(hash), payTo = /^pay-(G[A-Z2-7]{55})$/.exec(hash);
   // Someone's own link for receiving a gift.
   if (payTo) { history.replaceState(null, '', '#vaults'); route(); void moneyOut(payTo[1]!); return; }
@@ -1433,13 +1437,13 @@ function route(): void {
   // A reminder's link opens the vault with the deposit ready to approve.
   const adding = /^vault-(\d+)-add$/.exec(hash);
   if (adding) { asked = Number(adding[1]); history.replaceState(null, '', `#vault-${asked}`); return route(); }
-  const next = site ? 'home' : mailed ? 'friend' : /^vault-\d+$/.test(hash) ? 'vault' : hash === 'new' || hash === 'insights' || hash === 'notices' || hash === 'profile' || hash === 'coach' || hash === 'ideas' || hash === 'groups' || hash === 'gifts' || hash === 'wrapped' ? hash : club ? 'group' : 'vaults', changed = next !== view;
+  const next = hash === 'founding' ? 'founding' : site ? 'home' : mailed ? 'friend' : /^vault-\d+$/.test(hash) ? 'vault' : hash === 'new' || hash === 'insights' || hash === 'notices' || hash === 'profile' || hash === 'coach' || hash === 'ideas' || hash === 'groups' || hash === 'gifts' || hash === 'wrapped' ? hash : club ? 'group' : 'vaults', changed = next !== view;
   view = next;
   for (const n of VIEWS) $(`#v-${n}`).hidden = n !== next;
   $('#nav-how').hidden = $('#nav-go').hidden = !site;
   $('#nav-vaults').hidden = next === 'friend' || next === 'wrapped';
-  $('#nav-wallet').hidden = site || next === 'friend' || next === 'wrapped';
-  const inApp = !site && next !== 'friend' && next !== 'new' && next !== 'wrapped';
+  $('#nav-wallet').hidden = (next === 'founding' && store.sample) || site || next === 'friend' || next === 'wrapped';
+  const inApp = !(next === 'founding' && store.sample) && !site && next !== 'friend' && next !== 'new' && next !== 'wrapped';
   for (const id of ['#nav-insights', '#nav-bell', '#nav-me', '#tabs']) $(id).hidden = !inApp;
   document.body.classList.toggle('in-app', inApp);
   document.body.dataset.view = next;
@@ -1453,9 +1457,22 @@ function route(): void {
   root.style.scrollBehavior = 'auto';
   if (hash !== 'plan' && (changed || next === 'vault')) scrollTo(0, 0);
   repaint();
+  if (next === 'founding') founding({
+    address: () => store.sample ? undefined : store.address ?? undefined,
+    authenticate: async () => {
+      await settled();
+      if (!loaded || location.hash !== '#founding' || (store.sample && !(await join()))) return false;
+      if (location.hash !== '#founding') return false;
+      return signIn();
+    },
+    start: () => {
+      draft = { ...blank(true), planned: true, target: units(10), open: plus(today(), 7) };
+      location.hash = '#new';
+    },
+  });
   if (next === 'home') { hang('#sky-home'); showHome(); if (changed) Object.assign(now, want); if (hash === 'plan') $('#plan').scrollIntoView(); }
   if (next === 'vaults') { list(); if (loaded && !prefs.toured && !store.sample === !!store.address) setTimeout(() => { if (view === 'vaults' && !prefs.toured && !$<HTMLDialogElement>('#sheet').open) void tour(); }, 900); }
-  if (store.sample && next !== 'home' && next !== 'new' && next !== 'coach' && next !== 'ideas') seenDemo = true;
+  if (store.sample && next !== 'founding' && next !== 'home' && next !== 'new' && next !== 'coach' && next !== 'ideas') seenDemo = true;
   if (next === 'coach') showCoach();
   if (next === 'groups' || next === 'group') { showGroups(); void fetchGroups(); }
   if (next === 'gifts') showGifts();
