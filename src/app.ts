@@ -142,6 +142,7 @@ async function ready(): Promise<boolean> {
   bar();
   return r.ok;
 }
+const HOME: Record<string, string> = { vault: 'vaults', coach: 'vaults', ideas: 'vaults', groups: 'vaults', group: 'vaults', gifts: 'vaults' };
 function bar(): void {
   $('#nav-wallet').textContent = store.sample ? 'Connect' : loaded ? shown(store.wallet) : '…';
   $('#nav-wallet').setAttribute('aria-label', store.sample ? 'Connect a wallet' : 'Your wallet');
@@ -149,7 +150,9 @@ function bar(): void {
   $('#nav-me').innerHTML = avatar('sm');
   const news = loaded && view !== 'home' ? notices(scene(), letters).filter(n => n.at > prefs.noticesSeenAt * 1000).length : 0;
   for (const dot of document.querySelectorAll<HTMLElement>('.bell i')) { dot.hidden = !news; dot.textContent = news > 9 ? '9+' : String(news); }
-  for (const t of document.querySelectorAll('[data-tab]')) if ((t as HTMLElement).dataset.tab === view) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current');
+  // A page inside a section keeps that section selected, so people always know where they are.
+  const home = HOME[view] ?? view;
+  for (const t of document.querySelectorAll<HTMLElement>('[data-tab]')) if (t.dataset.tab === home) t.setAttribute('aria-current', home === view ? 'page' : 'true'); else t.removeAttribute('aria-current');
 }
 $('#nav-wallet').addEventListener('click', async () => {
   if (store.sample) { if (await join()) location.hash = '#vaults'; return; }
@@ -346,7 +349,7 @@ function list(): void {
   if (plot) line(plot, plots(scene(), from, Date.now()).growth, shown, prefs.hideBalance);
   for (const canvas of el.querySelectorAll('canvas')) {
     const o = look(store.vaults.find(v => v.id === Number(canvas.dataset.id))!);
-    if (canvas.closest('.wide') && !phone()) Object.assign(o, { cx: 0.208 * Math.max(1, canvas.clientWidth / Math.max(1, canvas.clientHeight)), cy: 0, R: 0.3 });
+    if (phone()) { const w = canvas.clientWidth, h = Math.max(1, canvas.clientHeight); Object.assign(o, { cx: (w / 2 - 92) / h, cy: 0, R: 60 / h }); } else if (canvas.closest('.wide')) Object.assign(o, { cx: 0.208 * Math.max(1, canvas.clientWidth / Math.max(1, canvas.clientHeight)), cy: 0, R: 0.3 });
     lens(canvas, o, { ...o, glow: 0.02, spread: 0.02, lit: 0 });
   }
 }
@@ -388,6 +391,7 @@ $('#v-profile').addEventListener('change', e => {
     change = { monthlyGoal: goal ? goal.toString() : '' };
   } else change = { [name]: name === 'hideBalance' ? f.checked : f.value.trim() };
   setPrefs(clean({ ...prefs, ...change }));
+  tint();
   f.blur();
   refreshView();
   document.querySelector<HTMLElement>(`#v-profile [data-pref="${name}"]`)?.focus({ preventScroll: true });
@@ -733,13 +737,13 @@ function tell(): void {
   $('#wrap-bars').innerHTML = all.map((_, i) => `<i class="${i < story ? 'past' : i === story ? 'now' : ''}"></i>`).join('');
   place($('#wrap-mid'), 0.08, $('#sky-wrapped'));
   if (!card2) {
-    lead({ R: 0.3, cy: 0.08, glow: 0.3 }, 4);
+    lead({ R: phone() ? 0.36 : 0.255, cy: 0.08, glow: 0.3 }, 4);
     $('#wrap-mid').innerHTML = '<b class="s">Not yet</b><span>Your year shows here after your first deposit.</span>';
     $('#wrap-low').innerHTML = `${!store.sample && desk !== 'in' && desk !== 'off' ? '<button type="button" class="pill white big" data-act="sign">Sign in to see it</button>' : ''}<a class="pill glass big" href="#vaults">Your vaults</a>`;
     return;
   }
   const hide = mask || prefs.hideBalance;
-  lead({ cy: 0.08, ...card2.look, R: phone() ? 0.4 : 0.3 }, 3);
+  lead({ cy: 0.08, ...card2.look, R: phone() ? 0.36 : 0.255 }, 3);
   $('#wrap-mid').innerHTML = `<span>${esc(card2.small)}</span><b class="s">${esc(bigOf(card2, hide))}</b><span>${esc(card2.under)}</span>`;
   $('#wrap-low').innerHTML = `<div class="row"><button type="button" class="pill white big" data-act="wrap-share">Share this card</button><button type="button" class="pill glass big" data-act="wrap-hide" aria-pressed="${hide}">${hide ? 'Show amounts' : 'Hide amounts'}</button></div><a class="quiet" href="#vaults">Close</a>`;
   if (!calm() && story < all.length - 1) turning = window.setTimeout(() => { if (view === 'wrapped' && !document.hidden && !document.activeElement?.closest('#wrap-low')) { story++; tell(); } }, 6000);
@@ -855,19 +859,30 @@ document.addEventListener('click', async e => {
 
 /* One vault */
 let amount = units(5), typed = '';
-const CY = () => (innerWidth <= 900 ? 0.06 : 0.05);
+/** The light always fits between the bar and the words below it, on any screen. The page grows when there isn't room for both. */
+let room = { R: 0.3, cy: 0.1 };
+const spot = () => room;
+function fit(stage: HTMLElement, low: HTMLElement, mid: HTMLElement, most: number, least: number): void {
+  const above = $('#bar').getBoundingClientRect().bottom, words = low.offsetHeight;
+  stage.style.minHeight = `${Math.ceil(above + words + least * 2.8)}px`;
+  const box = stage.getBoundingClientRect(), small = Math.min(box.width, box.height), space = box.height - words - above, r = Math.min(most, space / 2.8);
+  room = { R: r / small, cy: (box.height / 2 - above - space / 2) / small };
+  mid.classList.add('fit');
+  mid.style.setProperty('--r', `${r}px`);
+  place(mid, room.cy, stage);
+}
+const fitVault = () => fit($('#sky-vault'), $('#vault-low'), $('#vault-mid'), innerWidth <= 600 ? 116 : innerWidth <= 900 ? 170 : 236, 100);
 const place = (el: HTMLElement, cy: number, box: HTMLElement) => { const r = box.getBoundingClientRect(); el.style.top = 50 - cy * 100 * Math.min(r.width, r.height) / r.height + '%'; };
 const current = () => store.vaults.find(v => `#vault-${v.id}` === location.hash);
-const pose = (v: Vault): Look => ({ ...look(v), R: innerWidth <= 900 ? 0.33 : 0.27, cy: CY(), flare: isReady(v) ? 0.8 : 0 });
+const pose = (v: Vault): Look => ({ ...look(v), ...spot(), flare: isReady(v) ? 0.8 : 0 });
 
 function vault(): void {
   const mid = $('#vault-mid'), low = $('#vault-low'), side = $('#vault-side');
   $('#v-vault').classList.remove('lit');
-  if (!loaded) { mid.innerHTML = low.innerHTML = ''; side.innerHTML = failed ? RETRY : WAIT; lead({ R: 0.27, cy: CY(), glow: 0.2, spread: 0.2 }); return; }
+  if (!loaded) { mid.innerHTML = low.innerHTML = ''; side.innerHTML = failed ? RETRY : WAIT; fitVault(); lead({ ...spot(), glow: 0.2, spread: 0.2 }); return; }
   const v = current();
   if (!v) { location.hash = '#vaults'; return; }
   const day = isReady(v), gone = opened?.id === v.id;
-  place(mid, CY(), $('#sky-vault'));
   mid.style.opacity = '1';
   if (v.closed) {
     $('#v-vault').classList.add('lit');
@@ -879,6 +894,7 @@ function vault(): void {
   }
   mid.innerHTML = `<b>${shown(v.saved)}</b><span>${day ? 'The day has come' : `opens ${untilText(opensAt(v))}`}</span>`;
   low.innerHTML = day ? '<button class="hold" id="open-it" type="button"><i></i><span>Hold to open</span></button>' : '';
+  fitVault();
   lead(pose(v), 5);
   const f = share(v) * 100;
   const head = `<div class="card"><div class="top"><h1>${esc(v.name)}</h1>${eye()}</div>${badge(v.kind, 'lg')}<div class="prog" role="img" aria-label="${Math.floor(f)}% saved"><i style="width:${f}%;--w:${1e4 / Math.max(f, 1)}%"></i></div><p class="soft">${left(v) ? `${shown(left(v))} to go, out of ${shown(v.target)}` : `You reached ${shown(v.target)}`}${about(v.saved) ? `<br>${shown(v.saved)} is ${about(v.saved)}` : ''}</p>${standing(v, day)}</div>`;
@@ -1009,8 +1025,7 @@ const missing = (): 'wallet' | 'money' | null => (!draft.live && store.sample ? 
 const step = (): Step => steps()[Math.min(draft.step, steps().length - 1)]!;
 const draftName = () => (draft.kind === 'other' ? draft.name.trim() : KINDS[draft.kind].name);
 /** The last step has the most to read, so the ring makes room. */
-const high = () => (phone() ? { R: 0.2, cy: 0.7 } : { R: 0.11, cy: 0.335 });
-const spot = () => (view === 'new' && (step() === 'lock' || step() === 'rule') ? high() : phone() ? { R: 0.33, cy: 0.42 } : { R: 0.195, cy: 0.172 });
+const fitDraft = () => { const wordy = step() === 'lock' || step() === 'rule'; fit($('#sky-new'), $('#new-low'), $('#new-mid'), wordy ? (phone() ? 70 : 96) : phone() ? 122 : 170, wordy ? 54 : 78); };
 const daysAway = () => daysUntil(draft.open.getTime());
 
 function poseDraft(): void {
@@ -1042,9 +1057,6 @@ function start(focus?: string): void {
   const d = draft;
   if (d.rule === 'strict' && daysAway() > STRICT_DAYS) d.rule = 'wait';
   const s = step(), low = $('#new-low'), all = steps(), at = all.indexOf(s);
-  $('#sky-new').classList.toggle('tall', s === 'lock' || s === 'rule');
-  $('#sky-new').classList.toggle('taller', (s === 'rule' && d.rule === 'emergency') || (s === 'lock' && d.rule === 'strict'));
-  place($('#new-mid'), spot().cy, $('#sky-new'));
   document.querySelector('.dial')?.remove();
   middle();
   const pressed = (on: boolean) => `aria-pressed="${on}"`;
@@ -1060,9 +1072,10 @@ function start(focus?: string): void {
   const need = missing(), next = s === 'lock' && need ? `<button type="button" class="pill white big" data-do="get">${need === 'wallet' ? 'Connect a wallet' : 'Get test money'}</button>` : s === 'lock' ? `<button class="hold" id="shut-it" type="button" ${d.rule === 'strict' && !d.sure ? 'disabled' : ''}><i></i><span>Hold to lock</span></button>` : `<button type="button" class="pill white big" data-do="next" ${s === 'kind' && !draftName() ? 'disabled' : ''}>${s === 'friend' && !d.friend.trim() ? 'Skip for now' : 'Next'}</button>`;
   low.innerHTML = `<h1>${question}</h1>${body}<div class="nav2">${at ? '<button type="button" class="pill glass big" data-do="back">Back</button>' : ''}${next}</div><div class="steps" role="img" aria-label="Step ${at + 1} of ${all.length}">${all.map((_, i) => `<i class="${i <= at ? 'on' : ''}"></i>`).join('')}</div>`;
   low.classList.remove('in');
-  if (!focus) { void low.offsetWidth; low.classList.add('in'); }
+  if (!focus) { if (scrollY) scrollTo(0, 0); void low.offsetWidth; low.classList.add('in'); }
   if (s === 'target') fill();
   if (s === 'date') { weekly(); dial(); }
+  fitDraft();
   keepPlan();
   if (s === 'lock' && !need && !(d.rule === 'strict' && !d.sure)) hold($('#shut-it'), p => nudge({ iris: 0.5 * (1 - p), glow: 0.35 + p * 0.5 }, 16), shut);
   poseDraft();
@@ -1127,6 +1140,8 @@ async function shut(): Promise<void> {
   if (store.sample) setTimeout(() => void celebrate(), calm() ? 1500 : 2800);
   $('#new-low').innerHTML = `<h1>It’s shut.</h1><p>See you on ${full(d.open)}.</p>`;
   $('#new-low').classList.add('in');
+  fitDraft();
+  nudge(spot(), 6);
   setTimeout(() => { if (location.hash === '#new') { const back = store.sample ? null : waitingJoin(); location.hash = back ? `#join-${back}` : `#vault-${r.value}`; } }, calm() ? 900 : 1900);
 }
 $('#new-low').addEventListener('input', e => {
@@ -1208,10 +1223,6 @@ async function arrive(kind: string, token: string): Promise<void> {
 function guest(focus?: string): void {
   if (!link) return;
   const mid = $('#friend-mid'), low = $('#friend-low'), v = visit?.vault, name = visit ? esc(visit.friendFirstName) : '';
-  // Writing a message needs more room than the other questions do.
-  $('#sky-friend').classList.toggle('long', link.kind === 'add' && !!potView?.accepting && !potDone && !finished);
-  $('#sky-friend').classList.toggle('tall', !finished && link.kind === 'gift' && !!giftView || !finished && link.kind === 'friend' && visit?.status === 'accepted' && visit.vault.state !== 'opened');
-  place(mid, spot().cy, $('#sky-friend'));
   mid.innerHTML = '';
   lead({ ...spot(), glow: 0.5, spread: 0.35, hueA: 0, hueB: 1, moon: link.kind === 'confirm' ? 0 : 1, ...(link.kind === 'join' ? { glow: 0.8, spread: 0.6 } : {}) }, 6);
   if (link.kind === 'join' && invite) mid.innerHTML = `<b class="s">${usd(invite.target)}</b><span>together</span>`;
@@ -1234,6 +1245,8 @@ function guest(focus?: string): void {
     else if (v.state === 'opened') low.innerHTML = `<h1>They opened it.</h1><p>“${esc(v.name)}” is open, and the savings are back with them. Thanks for being there, ${name}.</p>`;
     else low.innerHTML = `<h1>${v.state === 'asked' ? 'They asked to open it early.' : 'You’re their one friend.'}</h1><p>${v.state === 'asked' ? `“${esc(v.name)}” opens on ${esc(withTime(v.earlyAt! * 1000))}, unless they change their mind. You can’t stop it, but you can talk to them.` : visit.alerts ? `We’ll email you if they ask to open “${esc(v.name)}” early.` : `They’re saving for “${esc(v.name)}”. Keep this link, so you can look in and write to them.`}${v.progress !== null ? ` They’re ${v.progress}% of the way there.` : ''}${v.amount !== null ? ` There’s ${usd(BigInt(v.amount))} in it.` : ''}</p><div class="quick">${QUICK.map((q, i) => `<button type="button" data-quick="${i}" aria-pressed="${note === q}">${q}</button>`).join('')}</div><input type="text" id="note" maxlength="280" aria-label="Your message" placeholder="Or write your own" autocomplete="off" value="${esc(note)}">${button('write', 'Send it to them')}${visit.alerts ? stop : mailOn ? '<button type="button" class="quiet" data-go="alerts">Email me if they ask to open early</button>' : ''}`;
   }
+  fit($('#sky-friend'), low, mid, phone() ? 122 : 170, 78);
+  nudge(spot(), 6);
   if (focus) low.querySelector<HTMLElement>(focus)?.focus({ preventScroll: true });
 }
 $('#friend-low').addEventListener('input', e => {
@@ -1294,11 +1307,17 @@ function route(): void {
   view = next;
   for (const n of VIEWS) $(`#v-${n}`).hidden = n !== next;
   $('#nav-how').hidden = $('#nav-go').hidden = !site;
-  $('#nav-vaults').hidden = next === 'vaults' || next === 'friend';
+  $('#nav-vaults').hidden = next === 'friend' || next === 'wrapped';
   $('#nav-wallet').hidden = site || next === 'friend' || next === 'wrapped';
   const inApp = !site && next !== 'friend' && next !== 'new' && next !== 'wrapped';
   for (const id of ['#nav-insights', '#nav-bell', '#nav-me', '#tabs']) $(id).hidden = !inApp;
   document.body.classList.toggle('in-app', inApp);
+  document.body.dataset.view = next;
+  const up = $<HTMLAnchorElement>('#back');
+  up.hidden = !HOME[next];
+  up.href = next === 'group' ? '#groups' : '#vaults';
+  up.lastChild!.textContent = next === 'group' ? 'Groups' : 'Vaults';
+  tint();
   bar();
   const root = document.documentElement;
   root.style.scrollBehavior = 'auto';
@@ -1336,8 +1355,8 @@ addEventListener('resize', () => {
   resizing = window.setTimeout(() => {
     if (view === 'home') scrub();
     if (view === 'vaults' || view === 'insights') refreshView();
-    if (view === 'vault' && document.activeElement?.id !== 'v-amt') { place($('#vault-mid'), CY(), $('#sky-vault')); const v = current(); if (v && !v.closed) lead(pose(v), 5); }
-    if (view === 'new') { place($('#new-mid'), spot().cy, $('#sky-new')); poseDraft(); }
+    if (view === 'vault' && document.activeElement?.id !== 'v-amt') { const v = current(); if (v && !v.closed) { fitVault(); lead(pose(v), 5); } }
+    if (view === 'new') { fitDraft(); poseDraft(); }
     if (view === 'friend' && !document.activeElement?.closest('#friend-low input')) guest();
     if (view === 'wrapped') tell();
   }, 150);
@@ -1347,6 +1366,10 @@ setInterval(() => {
   if (busy || document.hidden || $<HTMLDialogElement>('#sheet').open || document.activeElement?.id === 'v-amt') return;
   if (view === 'vault' && loaded) { const v = current(); if (v && !v.closed && isReady(v) !== !!document.querySelector('#open-it')) vault(); else if (v && !v.closed && !isReady(v)) $('#vault-mid span').textContent = `opens ${untilText(opensAt(v))}`; }
 }, 5000);
+
+/** The browser's own bars take the colour of the page under them. */
+function tint(): void { $<HTMLMetaElement>('meta[name=theme-color]').content = document.body.classList.contains('in-app') && view !== 'vault' ? getComputedStyle(document.body).backgroundColor : '#000000'; }
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', tint);
 
 applyTheme();
 if (serviceOn) {
