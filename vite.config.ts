@@ -17,7 +17,7 @@ const worker = (): Plugin => ({
 
 export default defineConfig({
   plugins: [worker()],
-  build: { target: 'es2022', sourcemap: true, chunkSizeWarningLimit: 1200 },
+  build: { target: 'es2022', sourcemap: false, chunkSizeWarningLimit: 1200 },
   // A backend running on this computer, reached the same way as online: through the app's own address.
   server: { proxy: { '/api': { target: process.env.API_PROXY ?? 'http://localhost:8080', rewrite: path => path.replace(/^\/api/, '') } } },
   define: { global: 'globalThis' },
