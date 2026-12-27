@@ -1,7 +1,7 @@
 import './style.css';
 import { api, serviceOn, SignedOut, type InGroup, type Friend, type Me, type Moment, type Note, type Visit } from './api';
 import { DAY, count, daysUntil, fromIso, full, iso, nextDate, plus, short, today, untilText, withTime } from './dates';
-import { $, ask, calm, clamp, esc, hold, phone, say } from './dom';
+import { afterPress, inPlace, $, ask, calm, clamp, esc, hold, phone, say } from './dom';
 import { drop, keep, seen, SeenStore } from './offline';
 import { allowTaps, canInstall, install, lookAtTaps, renewTaps, startDevice, startTaps, stopTaps } from './device';
 import { planned, scrub, showHome, startHome } from './home';
@@ -18,7 +18,7 @@ import { BASE, hang, lead, lens, nudge, now, repaint, startLight, want, type Loo
 import { dollars, parseUsd, perWeek, units, usd } from './money';
 import { applyTheme, clean, forgetPrefs, onChange, prefs, setPrefs, type Prefs } from './prefs';
 import { SampleStore } from './sample';
-import { avatar, dashboard, eye, inbox, insights, notices, plots, profile, standing, window as dates, type Letter, type Range, type Scene } from './screens';
+import { avatar, dashboard, eye, firstName, inbox, insights, notices, plots, profile, standing, window as dates, type Letter, type Range, type Scene } from './screens';
 import { opensAt, type Filter, type Moment as Happened, type Sort } from './stats';
 import { addPage, addedCard, brief, giftForm, giftPage, giftsPage, isAddress, OCCASIONS, outCard, ruleStep, sooner, ways, type Added, type Card, type CardText, type GiftView, type Occasion, type Pot, type PotView } from './gifts';
 import { canAsk, MIN_GIFT, RULES, STRICT_DAYS, takeable } from './rules';
@@ -149,7 +149,7 @@ async function keepCopy(why = 'Your phone’s maker keeps your key safe and brin
   const r = await run('One moment.', async () => (await import('./passkey')).reveal(w));
   $('#toast').classList.remove('on');
   if (!r.ok) return;
-  const done = await ask(`<h2>Your key</h2><p>Write it on paper, or save it in a password manager. Not in a chat, an email or a photo.</p><p class="key" translate="no">${esc(r.value.match(/.{1,4}/g)!.join(' '))}</p><div class="st"><button class="pill dark big full" data-x="saved">I’ve saved it</button><button class="pill soft big full" data-x="no">Close</button></div><small>It opens your savings in any Stellar wallet, even if Breakday is gone.</small>`);
+  const done = await ask(`<h2>Your key</h2><p>Write it on paper, or save it in a password manager. Not in a chat, an email or a photo.</p><p class="secret" translate="no">${esc(r.value.match(/.{1,4}/g)!.join(' '))}</p><div class="st"><button class="pill dark big full" data-x="saved">I’ve saved it</button><button class="pill soft big full" data-x="no">Close</button></div><small>It opens your savings in any Stellar wallet, even if Breakday is gone.</small>`);
   $('#sheet').innerHTML = '';
   if (done === 'saved') { backed = true; remember(w); refreshView(); say('Good. Keep it somewhere safe.'); }
 }
@@ -243,11 +243,16 @@ async function recall(): Promise<void> {
 }
 function forget(to: Desk): void { groups = null; pots = []; added = []; cards = []; activity = null; letters = []; plans = []; skips = []; onChange(null); me = null; friends = new Map(); extras.clear(); desk = serviceOn ? to : 'off'; }
 /** Shows new answers, unless someone is in the middle of typing or holding. */
-const redraw = () => { if (view === 'vault' && loaded && !busy && document.activeElement?.id !== 'v-amt') vault(); else refreshView(); };
+const redrawNow = () => { if (view === 'vault' && loaded && !busy && document.activeElement?.id !== 'v-amt') vault(); else refreshView(); };
+const redraw = () => { afterPress(redrawNow); };
+/** Something changed behind a sheet, so the page is drawn again when the sheet closes. */
+let owed = false;
+$('#sheet').addEventListener('close', () => { if (owed && !$<HTMLDialogElement>('#sheet').open) { owed = false; redraw(); } });
 /** Redraws a page of facts without moving it, unless someone is using a field on it. */
 function refreshView(): void {
   bar();
-  if ($<HTMLDialogElement>('#sheet').open || (document.activeElement as HTMLElement | null)?.closest('main :is(input,select)')) return;
+  if ($<HTMLDialogElement>('#sheet').open) { owed = true; return; }
+  if ((document.activeElement as HTMLElement | null)?.closest('main :is(input,select)')) return;
   if (view === 'vaults') list();
   if (view === 'insights') showInsights();
   if (view === 'groups' || view === 'group') showGroups();
@@ -394,7 +399,7 @@ function list(): void {
   const el = $('#v-vaults');
   if (!loaded) { el.innerHTML = failed ? RETRY : WAIT; return; }
   const card = (v: Vault, first: boolean) => `<div class="v${first ? ' wide' : ''}"><a href="#vault-${v.id}" aria-label="${esc(v.name)}"><canvas data-id="${v.id}" aria-hidden="true"></canvas><div class="c"><b>${shown(v.saved)}</b><span>of ${shown(v.target)}</span></div><div class="b"><div><h2>${esc(v.name)}</h2>${badge(v.kind, first ? 'xl' : '')}<p>${v.closed ? 'Opened' : isReady(v) ? 'Ready to open' : `Opens ${untilText(opensAt(v))}`}</p></div>${first && isReady(v) ? '<span class="pill white">Open it</span>' : ''}</div>${v.closed || isReady(v) ? '' : standing(v, false)}</a>${v.closed ? `<button type="button" class="arch" data-archive="${v.id}">${prefs.archived.includes(v.id) ? 'Bring back' : 'Archive'}</button>` : ''}</div>`;
-  el.innerHTML = dashboard(scene(), filter, sort, card);
+  inPlace(el, dashboard(scene(), filter, sort, card));
   const plot = el.querySelector<HTMLElement>('[data-plot]'), from = Math.min(...(scene().moments ?? []).map(m => m.at));
   if (plot) line(plot, plots(scene(), from, Date.now()).growth, shown, prefs.hideBalance);
   for (const canvas of el.querySelectorAll('canvas')) {
@@ -411,7 +416,7 @@ let range: Range = '90', custom: [number, number] = [plus(today(), -30).getTime(
 function showInsights(): void {
   const el = $('#v-insights'), s = scene();
   if (!loaded) { el.innerHTML = failed ? RETRY : WAIT; return; }
-  el.innerHTML = insights(s, range, custom, page);
+  inPlace(el, insights(s, range, custom, page));
   const [from, to] = dates(range, custom, s.moments ?? []);
   for (const plot of el.querySelectorAll<HTMLElement>('[data-plot]')) {
     const p = plots(s, from, Math.min(to, Date.now()));
@@ -424,7 +429,7 @@ $('#v-insights').addEventListener('change', e => {
   if (!day) return;
   if (f.matches('[data-from]')) custom = [day, Math.max(day, custom[1])];
   if (f.matches('[data-to]')) custom = [Math.min(day, custom[0]), day];
-  showInsights();
+  afterPress(showInsights);
 });
 
 /* Profile */
@@ -442,9 +447,16 @@ $('#v-profile').addEventListener('change', e => {
   } else change = { [name]: name === 'hideBalance' ? f.checked : f.value.trim() };
   setPrefs(clean({ ...prefs, ...change }));
   tint();
-  f.blur();
-  refreshView();
-  document.querySelector<HTMLElement>(`#v-profile [data-pref="${name}"]`)?.focus({ preventScroll: true });
+  // A moment later, so that someone going from one field to the next has arrived there.
+  setTimeout(() => afterPress(() => {
+    if (view !== 'profile') return;
+    const at = document.activeElement?.closest<HTMLInputElement>('#v-profile [data-pref]'), on = at?.dataset.pref;
+    // Redrawing under someone who has begun on another field would close their phone's keyboard.
+    if (at && at !== f && at.matches('input.type') && at.value === at.defaultValue) { $('#v-profile h1').textContent = firstName() || 'You'; return; }
+    at?.blur();
+    refreshView();
+    if (on) document.querySelector<HTMLElement>(`#v-profile [data-pref="${on}"]`)?.focus({ preventScroll: true });
+  }));
   if (f.type !== 'checkbox') say('Saved');
 });
 
@@ -531,8 +543,9 @@ function hopes(): Hopes | null {
   const target = plain(coach.target), by = fromIso(coach.by);
   return target && target <= MOST && by && by > today() ? { target, by, have: plain(coach.have) ?? 0n, income: plain(coach.income), costs: plain(coach.costs) } : null;
 }
-function showCoach(): void { $('#v-coach').innerHTML = coachPage(coach); $('#advice').innerHTML = advicePanel(coach, hopes()); }
-for (const kind of ['input', 'change']) $('#v-coach').addEventListener(kind, e => { const f = e.target as HTMLInputElement, name = f.dataset.coach as keyof typeof coach | undefined; if (!name) return; coach = { ...coach, [name]: f.value }; $('#advice').innerHTML = advicePanel(coach, hopes()); });
+const drawAdvice = () => { const el = document.querySelector('#advice'); if (el) el.innerHTML = advicePanel(coach, hopes()); };
+function showCoach(): void { $('#v-coach').innerHTML = coachPage(coach); drawAdvice(); }
+for (const kind of ['input', 'change']) $('#v-coach').addEventListener(kind, e => { const f = e.target as HTMLInputElement, name = f.dataset.coach as keyof typeof coach | undefined; if (!name) return; coach = { ...coach, [name]: f.value }; afterPress(drawAdvice); });
 function startIdea(id: string): void {
   const i = IDEAS.find(x => x.id === id);
   if (!i) return;
@@ -553,7 +566,7 @@ async function fetchGroups(): Promise<void> {
   if (store.sample) { groups ??= [demoGroup()]; showGroups(); return; }
   if (desk !== 'in') return;
   const mine = store.address;
-  try { const next = await api.groups(); if (mine === store.address) { groups = next; showGroups(); } } catch (error) { if (!groups) say(error instanceof Shown ? error.message : 'We couldn’t get your groups.'); }
+  try { const next = await api.groups(); if (mine === store.address) { groups = next; afterPress(showGroups); } } catch (error) { if (!groups) say(error instanceof Shown ? error.message : 'We couldn’t get your groups.'); }
 }
 function showGroups(): void {
   if (view === 'groups') $('#v-groups').innerHTML = groupsPage(scene(), groups);
@@ -699,7 +712,7 @@ async function addToPot(token: string): Promise<void> {
   const x = await ask(`<h2>Add ${usd(sum)}?</h2><p>It goes into ${esc(p.ownerName)}’s “${esc(p.name)}”, which opens on ${full(p.openAt)}. It’s theirs straight away, and you can’t get it back. ${ways(p.rule, esc(p.ownerName))}</p><div class="st"><button class="pill dark big full" data-x="yes">Add ${usd(sum)}</button><button class="pill soft big full" data-x="no">Not now</button></div>`);
   if (x !== 'yes') return;
   const r = await run(APPROVE, () => store.contribute(p.owner, p.vaultId, sum));
-  if (!r.ok) { api.pot(token).then(fresh => { if (link?.token === token) { potView = fresh; guest(); } }).catch(() => {}); return; }
+  if (!r.ok) { api.pot(token).then(fresh => { if (link?.token === token) { potView = fresh; afterPress(guest); } }).catch(() => {}); return; }
   const name = giving.name.trim(), text = giving.text.trim();
   potDone = true;
   guest();
@@ -838,7 +851,7 @@ async function acceptGift(token: string): Promise<void> {
   if (store.state !== 'ready' && !(await ready())) return;
   const r = await run(APPROVE, () => store.accept(g.giver, g.giftId));
   if (r.ok) { hearSoon(); location.hash = `#vault-${r.value}`; say('It’s yours. Here’s your vault.', 5000); return; }
-  api.card(token).then(fresh => { if (link?.token === token) { giftView = fresh; guest(); } }).catch(() => {});
+  api.card(token).then(fresh => { if (link?.token === token) { giftView = fresh; afterPress(guest); } }).catch(() => {});
 }
 
 /* Wrapped */
@@ -890,7 +903,7 @@ async function tapsOn(): Promise<void> {
 }
 let pushKey: string | null = null, refreshApp: (() => void) | null = null;
 startDevice({
-  changed: () => { if (view === 'profile') refreshView(); },
+  changed: () => { if (view === 'profile') redraw(); },
   newer: refresh => { refreshApp = refresh; $('#newer').innerHTML = '<span>There’s a newer Breakday.</span><button type="button" data-act="newer">Refresh</button>'; },
   go: to => { location.hash = to; },
 });
@@ -1002,7 +1015,7 @@ function vault(): void {
   if (v.closed) {
     $('#v-vault').classList.add('lit');
     mid.innerHTML = '';
-    low.innerHTML = `<h2>${usd(v.saved)} ${gone ? 'is yours.' : 'was yours.'}</h2><p>${gone ? 'It’s back in your wallet.' : 'You opened this vault and took the money out.'}</p><div class="row"><button class="pill white big" data-again>Start the next one</button><a class="pill glass big" href="#new">Save for something else</a></div>`;
+    low.innerHTML = `<h2>${shown(gone ? opened!.amount : v.saved)} ${gone ? 'is yours.' : 'was yours.'}</h2><p>${gone ? 'It’s back in your wallet.' : 'You opened this vault and took the money out.'}</p><div class="row"><button class="pill white big" data-again>Start the next one</button><a class="pill glass big" href="#new">Save for something else</a></div>`;
     lead({ R: 0.5, cy: 0.1, glow: 2, spread: 1.2, blade: 1, iris: 1, flood: 1 }, 3);
     side.innerHTML = (log(v) || facts(v)) + addedCard(v, undefined, added, false) + friendCard(v);
     return;
@@ -1030,13 +1043,13 @@ function vault(): void {
   });
 }
 const addText = () => (amount > store.wallet ? 'Not enough in your wallet' : `Add ${usd(amount)}`);
-const facts = (v: Vault) => `<div class="card"><dl><div><dt>${v.closed ? 'Date you chose' : 'Opens'}</dt><dd>${full(v.openAt)}</dd></div>${left(v) && !v.closed ? `<div><dt>To get there</dt><dd>${usd(perWeek(left(v), daysUntil(v.openAt)))} a week</dd></div>` : ''}${v.closed ? '' : `<div><dt>Kind of lock</dt><dd>${RULES[v.rule].name}</dd></div>`}${v.giver ? `<div><dt>A gift from</dt><dd>${esc(brief(v.giver))}</dd></div>` : ''}<div><dt>Started</dt><dd>${full(v.createdAt)}</dd></div>${v.friend ? `<div><dt>Friend</dt><dd>${esc(v.friend)}</dd></div>` : ''}</dl></div>`;
+const facts = (v: Vault) => `<div class="card"><dl><div><dt>${v.closed ? 'Date you chose' : 'Opens'}</dt><dd>${full(v.openAt)}</dd></div>${left(v) && !v.closed ? `<div><dt>To get there</dt><dd>${shown(perWeek(left(v), daysUntil(v.openAt)))} a week</dd></div>` : ''}${v.closed ? '' : `<div><dt>Kind of lock</dt><dd>${RULES[v.rule].name}</dd></div>`}${v.giver ? `<div><dt>A gift from</dt><dd>${esc(brief(v.giver))}</dd></div>` : ''}<div><dt>Started</dt><dd>${full(v.createdAt)}</dd></div>${v.friend ? `<div><dt>Friend</dt><dd>${esc(v.friend)}</dd></div>` : ''}</dl></div>`;
 function log(v: Vault): string {
   const history = extras.get(v.id)?.history;
-  if (!store.sample && history?.length) return `<div class="card"><h3>What happened</h3><dl>${history.slice(0, 8).map(m => `<div><dt>${full(m.at * 1000)}</dt><dd>${esc(MOMENTS[m.type] ?? m.type)}${m.amount ? ` ${usd(BigInt(m.amount))}` : ''}</dd></div>`).join('')}</dl></div>`;
+  if (!store.sample && history?.length) return `<div class="card"><h3>What happened</h3><dl>${history.slice(0, 8).map(m => `<div><dt>${full(m.at * 1000)}</dt><dd>${esc(MOMENTS[m.type] ?? m.type)}${m.amount ? ` ${shown(BigInt(m.amount))}` : ''}</dd></div>`).join('')}</dl></div>`;
   if (!v.log) return '';
   const older = v.log.slice(4).reduce((a, x) => a + x.amount, 0n);
-  return `<div class="card"><h3>What you put in</h3><dl>${v.log.slice(0, 4).map(x => `<div><dt>${full(x.at)}</dt><dd>${usd(x.amount)}</dd></div>`).join('')}${older ? `<div><dt>Before that</dt><dd>${usd(older)}</dd></div>` : ''}</dl></div>`;
+  return `<div class="card"><h3>What you put in</h3><dl>${v.log.slice(0, 4).map(x => `<div><dt>${full(x.at)}</dt><dd>${shown(x.amount)}</dd></div>`).join('')}${older ? `<div><dt>Before that</dt><dd>${shown(older)}</dd></div>` : ''}</dl></div>`;
 }
 $('#vault-side').addEventListener('change', async e => {
   const box = e.target as HTMLInputElement, v = current(), f = v && friends.get(v.id);
@@ -1316,14 +1329,14 @@ async function arrive(kind: string, token: string): Promise<void> {
   if (kind === 'join') {
     invite = null;
     try { const p = await api.preview(token); if (link.token === token) invite = p; } catch (error) { if (link.token === token) finished = error instanceof Shown ? error.message : 'Something went wrong. Please try the link again.'; }
-    if (view === 'friend') guest();
+    if (view === 'friend') afterPress(guest);
     return;
   }
   if (kind === 'add' || kind === 'gift') {
     potView = giftView = null;
     potDone = false;
     try { if (kind === 'add') { const p = await api.pot(token); if (link.token === token) potView = p; } else { const g = await api.card(token); if (link.token === token) giftView = g; } } catch (error) { if (link.token === token) finished = error instanceof Shown ? error.message : 'Something went wrong. Please try the link again.'; }
-    if (view === 'friend') guest();
+    if (view === 'friend') afterPress(guest);
     return;
   }
   if (kind !== 'friend') return;
@@ -1333,7 +1346,7 @@ async function arrive(kind: string, token: string): Promise<void> {
   } catch (error) {
     if (link.token === token) finished = error instanceof Shown ? error.message : 'Something went wrong. Please try the link again.';
   }
-  if (view === 'friend') guest();
+  if (view === 'friend') afterPress(guest);
 }
 function guest(focus?: string): void {
   if (!link) return;
@@ -1465,8 +1478,11 @@ document.addEventListener('click', e => {
   if (link.id !== 'p-go') draft = oldPlan() ?? blank(true);
   if (location.hash === '#new') route();
 });
-let resizing = 0;
+let resizing = 0, wide = innerWidth;
 addEventListener('resize', () => {
+  // A phone's address bar and keyboard come and go all the time. Only a new width needs a new layout.
+  if (innerWidth === wide && matchMedia('(pointer: coarse)').matches) return;
+  wide = innerWidth;
   clearTimeout(resizing);
   resizing = window.setTimeout(() => {
     if (view === 'home') scrub();
@@ -1480,7 +1496,7 @@ addEventListener('resize', () => {
 /** Countdowns move on, and a vault becomes ready, without a refresh. */
 setInterval(() => {
   if (busy || document.hidden || $<HTMLDialogElement>('#sheet').open || document.activeElement?.id === 'v-amt') return;
-  if (view === 'vault' && loaded) { const v = current(); if (v && !v.closed && isReady(v) !== !!document.querySelector('#open-it')) vault(); else if (v && !v.closed && !isReady(v)) $('#vault-mid span').textContent = `opens ${untilText(opensAt(v))}`; }
+  if (view === 'vault' && loaded) { const v = current(); if (v && !v.closed && isReady(v) !== !!document.querySelector('#open-it')) afterPress(vault); else if (v && !v.closed && !isReady(v)) $('#vault-mid span').textContent = `opens ${untilText(opensAt(v))}`; }
 }, 5000);
 
 /** The browser's own bars take the colour of the page under them. */
@@ -1489,8 +1505,8 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', tint);
 
 applyTheme();
 if (serviceOn) {
-  api.rates().then(r => { setRates(r); refreshView(); }).catch(() => {});
-  api.features().then(f => { mailOn = f.emails; document.body.classList.toggle('friends', mailOn); pushKey = f.push ?? null; redraw(); void lookAtTaps(pushKey).then(() => { if (desk === 'in') renewTaps().catch(() => {}); refreshView(); }); }).catch(() => {});
+  api.rates().then(r => { setRates(r); redraw(); }).catch(() => {});
+  api.features().then(f => { mailOn = f.emails; document.body.classList.toggle('friends', mailOn); pushKey = f.push ?? null; redraw(); void lookAtTaps(pushKey).then(() => { if (desk === 'in') renewTaps().catch(() => {}); redraw(); }); }).catch(() => {});
 }
 startLight();
 example();
