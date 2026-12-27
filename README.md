@@ -50,6 +50,8 @@ npm run dev
 
 It connects to Testnet without any setup. To change where it connects, copy `.env.example` to `.env`.
 
+Joining with a passkey works on `localhost` and on `usedaybreak.org` only, because a passkey belongs to one web address for good. Anywhere else, the app offers wallet apps. To run your own copy with passkeys, change `HOME` in `src/support.ts` before anyone joins, and never after.
+
 ## How it is put together
 
 | File | What it does |
@@ -67,6 +69,9 @@ It connects to Testnet without any setup. To change where it connects, copy `.en
 | `src/request.ts` | Says what a request does before a passkey signs it, and refuses everything that isn't ours |
 | `src/pay.ts` | Receiving and sending: the screens, addresses and memos |
 | `src/api.ts`, `src/signin.ts` | Friends, reminders and history, and checking a sign-in before the wallet sees it |
+| `src/rules.ts`, `src/gifts.ts` | The kinds of lock, adding to someone's vault, and gifts |
+| `src/together.ts`, `src/wrapped.ts` | Friends' links and groups, and the year in cards |
+| `src/device.ts`, `src/offline.ts`, `sw/sw.js` | Installing, updates and notifications, and vaults without internet |
 | `src/sample.ts` | The sample vaults |
 | `src/money.ts`, `src/dates.ts` | Exact amounts, and calendar days |
 
@@ -78,7 +83,7 @@ There is no framework. The Stellar code loads only when a wallet is involved, so
 - **It doesn't need our server.** Saving and opening go straight to the contract, even when the backend is down.
 - **It checks sign-in requests.** Anything Stellar could carry out as a payment is refused before the wallet sees it.
 - **Amounts are whole numbers** of USDC's smallest unit, and are never rounded up on screen.
-- **It never guesses.** If the network doesn't confirm a payment, the app says so and doesn't try again by itself.
+- **It never pays twice.** If the connection drops, it sends the same signed request again and keeps asking Stellar. Stellar carries out one signed request only once. If it still can't tell, it says it isn't sure, and never signs a new one by itself.
 
 ## Connect the backend
 
@@ -96,7 +101,7 @@ Going through the app's own address matters. Some browsers block sign-in cookies
 ## Tests
 
 ```bash
-npm test              # amounts, dates and contract answers
+npm test              # amounts, dates, contract answers and lost connections
 npm run test:e2e      # every screen, on a computer and a phone
 npm run test:live     # a full journey on Testnet with a new throwaway wallet
 ```
