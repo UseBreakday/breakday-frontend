@@ -117,7 +117,7 @@ test('settings stick, and dark mode is readable', async ({ page }) => {
   await expect(page.locator('#toast')).toContainText('Type an amount like 200.');
   await v.getByLabel('Goal for each month, in dollars').fill('200');
   await v.getByText('Quiet hours').click();
-  await expect(v.getByLabel('Until')).toBeVisible();
+  await expect(v.getByRole('combobox', { name: 'Until' })).toBeVisible();
   await noSideScroll(page);
   await page.reload();
   await expect(v.getByLabel('Goal for each month, in dollars')).toHaveValue('200');

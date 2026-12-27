@@ -22,7 +22,7 @@ test('receiving shows the address, and says when money arrives', async ({ page }
   await expect(page.locator('.purse')).toContainText('$50');
   await page.locator('.purse').getByRole('button', { name: 'Receive' }).click();
   const sheet = page.locator('#sheet');
-  expect((await sheet.locator('.key').textContent())!.replace(/\s/g, '')).toBe(ME);
+  expect((await sheet.locator('.secret').textContent())!.replace(/\s/g, '')).toBe(ME);
   await expect(sheet.locator('.qr svg')).toBeVisible();
   await expect(sheet.getByRole('link', { name: 'Send my link on WhatsApp' })).toHaveAttribute('href', new RegExp(`pay-${ME}`));
   await expect(sheet).toContainText('Don’t send real money here');
@@ -48,7 +48,7 @@ test('sending checks everything, shows the whole address, and needs a clear yes'
   await next.click();
   await expect(sheet).toContainText('Send $12.50?');
   await expect(sheet).toContainText('Memo ID');
-  expect((await sheet.locator('.key').textContent())!.replace(/\s/g, '')).toBe(YOU);
+  expect((await sheet.locator('.secret').textContent())!.replace(/\s/g, '')).toBe(YOU);
   await sheet.getByRole('button', { name: 'Not now' }).click();
   expect(await did(page)).toEqual([['payee', YOU]]);
 
