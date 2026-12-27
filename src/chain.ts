@@ -1,9 +1,10 @@
 import {
-  Account, Address, Asset, BASE_FEE, Contract, nativeToScVal, Operation, rpc, scValToNative,
+  Account, Address, Asset, BASE_FEE, Contract, Memo as StellarMemo, StrKey, nativeToScVal, Operation, rpc, scValToNative,
   TransactionBuilder, type Transaction, type xdr,
 } from '@stellar/stellar-sdk';
 import { config } from './config';
 import { UNIT } from './money';
+import type { Memo, Payee } from './pay';
 import { KIND_ORDER, SECOND, Shown, type Gift, type NewGift, type NewVault, type Rule, type Store, type Vault, type WalletState } from './types';
 
 const PAGE = 20;
@@ -217,6 +218,25 @@ export class ChainStore implements Store {
     if (res.status === 404 || res.status === 400) return false;
     if (!res.ok) throw new Error('Could not read that wallet.');
     return ((await res.json()) as { balances: { asset_code?: string; asset_issuer?: string }[] }).balances.some(b => b.asset_code === 'USDC' && b.asset_issuer === config.usdcIssuer);
+  }
+
+  async payee(address: string): Promise<Payee> {
+    if (!StrKey.isValidEd25519PublicKey(address)) throw new Shown('That address has a mistake in it. Copy it again.');
+    if (address === config.usdcIssuer) throw new Shown('That address belongs to the company that makes USDC. Money sent there is gone for good.');
+    const res = await fetch(`${config.horizonUrl}/accounts/${address}`);
+    if (res.status === 404) return { usdc: false, needsMemo: false };
+    if (!res.ok) throw new Shown('We couldn’t check that wallet just now. Nothing was sent. Please try again.');
+    const { balances, data } = (await res.json()) as { balances: { asset_code?: string; asset_issuer?: string; is_authorized?: boolean }[]; data?: Record<string, string> };
+    // Exchanges share one address between many people, and mark it so nobody forgets the memo (SEP-29).
+    return { usdc: balances.some(b => b.asset_code === 'USDC' && b.asset_issuer === config.usdcIssuer && b.is_authorized !== false), needsMemo: data?.['config.memo_required'] === 'MQ==' };
+  }
+  async pay(to: string, amount: bigint, memo?: Memo) {
+    const whole = amount / UNIT, part = String(amount % UNIT).padStart(7, '0');
+    const b = this.builder(await this.server.getAccount(this.address)).addOperation(Operation.payment({ destination: to, asset: new Asset('USDC', config.usdcIssuer), amount: `${whole}.${part}` })).setTimeout(120);
+    if (memo) b.addMemo(memo.type === 'id' ? StellarMemo.id(memo.value) : StellarMemo.text(memo.value));
+    const done = await this.send(b.build());
+    await this.refresh();
+    return done.txHash;
   }
 
   /** Testnet only: free test XLM, then a swap of some of it for test USDC. */

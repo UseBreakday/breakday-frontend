@@ -68,6 +68,8 @@ export class SampleStore implements Store {
   async accept(): Promise<number> { throw new Shown(ONLY_REAL); }
   async takeBack(): Promise<void> { throw new Shown(ONLY_REAL); }
   async canHold() { return false; }
+  async payee(): Promise<never> { throw new Shown(ONLY_REAL); }
+  async pay(): Promise<never> { throw new Shown(ONLY_REAL); }
   /** The same shape as real history, so every screen works in the sample too. */
   moments(): Moment[] {
     return this.vaults.flatMap(v => [
