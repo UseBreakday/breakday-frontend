@@ -907,6 +907,8 @@ let pushKey: string | null = null, refreshApp: (() => void) | null = null;
 startDevice({
   changed: () => { if (view === 'profile') redraw(); },
   newer: refresh => { refreshApp = refresh; $('#newer').innerHTML = '<span>There’s a newer Breakday.</span><button type="button" data-act="newer">Refresh</button>'; },
+  // The home page has nothing to lose, so it updates by itself when nobody is looking.
+  idle: () => view === 'home' && !$<HTMLDialogElement>('#sheet').open,
   go: to => { location.hash = to; },
 });
 
