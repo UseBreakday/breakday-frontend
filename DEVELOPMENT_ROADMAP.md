@@ -59,6 +59,9 @@ New in the website: `prefs.ts` (settings), `currency.ts` (local amounts), `stats
 - [x] Kinds of lock: two-day wait, emergency share, flexible, strict (a year at most, and it needs a clear yes).
 - [x] Joining with a face, fingerprint or screen lock, with no wallet app (Testnet). Chosen over Google or email, which would put a paid company between people and their savings
 - [x] Receive and Send, for passkeys and wallet apps: QR code, link, memos, and a check that the other wallet can hold USDC
+- [x] Simulated deposits and withdrawals in NGN, USD and GHS. Only test USDC moves
+- [x] Founding 100: joining, invitations, public totals, and feedback by email
+- [x] A welcome email, and receipts people can turn on
 - [ ] Paying in and out in naira. Needs a licensed company, an agreement with them, and everything real money needs first
 - [x] Every flow walked as a visitor and as three members, every button pressed, and the connection broken on purpose. Each fault found has a test in `tests/e2e/flows.spec.ts` or `tests/sending.test.ts`
 - [ ] Try joining on a real iPhone and a real Android phone
