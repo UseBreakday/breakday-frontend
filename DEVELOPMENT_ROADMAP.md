@@ -21,7 +21,7 @@ Last updated: 26 December 2026. **Phases 1, 2 and 3 are online. The second contr
 | breakday-backend | Fastify and Postgres. Reads the contract's events, sends emails, keeps preferences. Has no key that can move money |
 | breakday-deploy | Render setup, and the whole-journey test |
 
-New in the website: `prefs.ts` (settings), `currency.ts` (local amounts), `stats.ts` (all the savings maths, tested), `charts.ts`, `screens.ts` (dashboard, insights, notices, profile), `export.ts` (CSV and PDF), `together.ts` (groups and sharing links), `wrapped.ts` (the year in cards), `rules.ts` (kinds of lock), `gifts.ts` (adding to a vault, and gifts).
+New in the website: `prefs.ts` (settings), `currency.ts` (local amounts), `stats.ts` (all the savings maths, tested), `charts.ts`, `screens.ts` (dashboard, insights, notices, profile), `export.ts` (CSV and PDF), `together.ts` (groups and sharing links), `wrapped.ts` (the year in cards), `rules.ts` (kinds of lock), `gifts.ts` (adding to a vault, and gifts), `device.ts` (installing, updates and notifications), `offline.ts` (the last look at Stellar).
 
 **Rules that hold for every feature:** money is `bigint`, never a decimal. Only the contract decides what opens. A number on screen comes from confirmed deposits. The app works when the backend is down. Nothing is sent to anyone who hasn't agreed.
 
@@ -35,7 +35,7 @@ New in the website: `prefs.ts` (settings), `currency.ts` (local amounts), `stats
 - [x] Insights: date ranges, charts, calendar, averages, projection, CSV and PDF, links to Stellar
 - [x] Notices inside the app, email choices, quiet hours
 - [x] Profile: name, colour, currency, theme, time zone, export, erase, wallet, help
-- [ ] Browser push (needs a service worker, so it comes with the PWA in phase 4)
+- [x] Notifications on phones and browsers: opening days, plans, a friend's message, and money someone added. They never show an amount
 - [ ] More languages (the app is English only, so there is no language menu that does nothing)
 
 ### Phase 2: keeping going
@@ -58,7 +58,8 @@ New in the website: `prefs.ts` (settings), `currency.ts` (local amounts), `stats
 ### Phase 4: further
 - [x] Kinds of lock: two-day wait, emergency share, flexible, strict (a year at most, and it needs a clear yes).
 - [ ] Sign in with Google, Apple or email (needs a provider and a security review)
-- [ ] Installable app, offline viewing, push
+- [x] Installable app: icons, shortcuts, vaults without internet, a Refresh button for new versions, notifications
+- [ ] Try it on a real iPhone and a real Android phone, with Albedo
 - [ ] Trust pages. The privacy policy and terms need a lawyer to read them
 - [ ] Speed and accessibility checks
 
@@ -68,7 +69,7 @@ New in the website: `prefs.ts` (settings), `currency.ts` (local amounts), `stats
 - [x] `003_plans_and_skips.sql`: saving plans, and what a deposit was instead of
 - [x] `004_links_and_groups.sql`: friend links and sharing choices, groups, members, cheers and milestones
 - [x] `005_gifts.sql`: who paid, links for adding to a vault, messages, gift cards
-- [ ] Push subscriptions
+- [x] `006_devices.sql`: devices that asked for notifications, and the ones waiting to go
 
 ## Contract changes
 
@@ -94,7 +95,7 @@ Stellar tokens do have an allowance: a person can approve a program to take up t
 
 ## What depends on what
 
-- Push and offline viewing both wait for the service worker
+- `sw/sw.js` keeps the app itself, never private answers. The build fills in its list of files
 - Wrapped uses badges and "I didn't spend it", which are ready
 
 ## Known limits

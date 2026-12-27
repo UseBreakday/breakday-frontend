@@ -148,3 +148,9 @@ dialog .form label.tog{display:flex;align-items:center;justify-content:space-bet
 .sure{display:flex;gap:13px;align-items:flex-start;text-align:left;width:min(460px,100%);margin:18px auto 0;font-size:16px;cursor:pointer}.sure input{flex:none;width:24px;height:24px;margin:0;accent-color:#ff9a3c}.hold:disabled{opacity:.4;pointer-events:none}
 .solo .stage.long{min-height:1260px}.solo .stage.taller{min-height:1010px}.face{margin-bottom:10px}.gift .big1{font-size:44px;line-height:1}.gift h2{font-size:26px}.face{font-style:normal;font-size:clamp(34px,4.500vw,58px);line-height:1.1;display:block}.said{font-size:clamp(19px,2vw,25px)!important;color:#fff!important}b.addr{word-break:break-all;font-weight:600}
 @media(max-width:600px){.solo .stage.long{min-height:1230px}#sky-new.tall{min-height:830px}#sky-new.taller{min-height:960px}.rules{grid-template-columns:1fr;gap:8px;margin-top:14px}.rules button{padding:11px 18px;border-radius:18px}}
+
+/* an old copy, the installed app */
+.stale:empty{display:none}div.stale{position:fixed;z-index:19;left:50%;bottom:22px;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 24px);display:flex;align-items:center;gap:14px;padding:9px 9px 9px 20px;border-radius:26px;background:#ffd9a0;color:#2b1700;font-size:15px;line-height:1.35}div.stale button{flex:none;min-height:40px;padding:0 16px;border-radius:99px;background:#2b1700;color:#fff;font-weight:600}
+@media(max-width:600px){div.stale{bottom:86px;width:calc(100vw - 24px);justify-content:space-between}}
+.how~.pill{margin-top:20px}#newer{background:var(--ink);color:var(--card)}#newer button{background:var(--card);color:var(--ink)}.how{text-align:left;padding-left:24px;display:grid;gap:12px;margin:18px 0;font-size:17px;line-height:1.45}.stale:not(:empty)~#newer{display:none}
+body:has(.stale:not(:empty)) .view.app,body:has(.stale:not(:empty)) #v-vault{padding-bottom:210px}

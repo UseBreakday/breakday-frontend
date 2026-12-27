@@ -8,7 +8,11 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   reporter: 'list',
   use: {
+    // The whole browser, as people have it. Playwright's smaller one can't show notifications.
+    channel: 'chromium',
     baseURL: 'http://localhost:4173',
+    // Answers made up by a test never reach a page that has an offline worker. The app's own tests allow it.
+    serviceWorkers: 'block',
     launchOptions: {
       args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
       ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}),

@@ -7,6 +7,9 @@
 <meta name="description" content="Put digital dollars away for rent, school fees or December. They stay shut until the date you choose. Running on the Stellar test network.">
 <meta name="theme-color" content="#000000">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple.png">
+<meta name="apple-mobile-web-app-title" content="Breakday">
 </head>
 <body>
 <header class="bar" id="bar">
@@ -76,6 +79,8 @@
   <a href="#profile" data-tab="profile"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.500" r="4"/><path d="M4.500 20.500c.8-4 3.700-6 7.500-6s6.700 2 7.500 6"/></svg>Profile</a>
 </nav>
 <dialog id="sheet"></dialog>
+<div class="stale" id="stale" role="status"></div>
+<div class="stale" id="newer" role="status"></div>
 <p class="toast" id="toast" role="status"></p>
 <noscript>Breakday needs JavaScript to run.</noscript>
 <script type="module" src="/src/app.ts"></script>

@@ -31,6 +31,7 @@ With the [backend](https://github.com/UseBreakday/breakday-backend) connected, y
 - Pick what happens if you need it sooner: wait two days, take a part once, take any amount, or nothing at all
 - Let family and friends add money with a link, and give someone a gift that opens on their day
 - Save with a group. Everyone keeps their own vault, and a group never holds money
+- Put it on your phone like an app, look at your vaults without internet, and get notifications that never show amounts
 - Look back on your year in a few cards, and share one with the amounts hidden
 - Get an email before a vault opens
 - See everything that happened to a vault

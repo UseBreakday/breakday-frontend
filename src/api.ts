@@ -59,7 +59,9 @@ export const api = {
   dropPlan: (id: number) => call<void>('DELETE', `/vaults/${id}/plan`),
   skips: async (): Promise<Skip[]> => (await call<{ items: { category: Category; vaultId: number; amount: string; at: number }[] }>('GET', '/skips')).items.map(x => ({ category: x.category, vaultId: x.vaultId, amount: BigInt(x.amount), at: x.at * 1000 })),
   skip: (txHash: string, category: Category) => call<void>('POST', '/skips', { txHash, category }),
-  features: () => call<{ emails: boolean }>('GET', '/features'),
+  features: () => call<{ emails: boolean; push?: string | null }>('GET', '/features'),
+  addDevice: (d: { endpoint: string; keys: { p256dh: string; auth: string } }) => call<void>('PUT', '/devices', d),
+  forgetDevice: (endpoint: string) => call<void>('POST', '/devices/forget', { endpoint }),
   rates: () => call<Rates>('GET', '/rates'),
   async activity(): Promise<{ moments: Happened[]; partial: boolean }> {
     const r = await call<{ items: (Moment & { vaultId: number })[]; complete: boolean; gap: boolean }>('GET', '/activity');

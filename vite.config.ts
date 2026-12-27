@@ -1,7 +1,22 @@
-import { defineConfig } from 'vite';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { defineConfig, type Plugin } from 'vite';
 import host from './vercel.json' with { type: 'json' };
 
+/** Writes sw.js with the list of files this build needs offline. A different build gets a different version. */
+const worker = (): Plugin => ({
+  name: 'breakday-worker', apply: 'build', enforce: 'post',
+  generateBundle(_, bundle) {
+    // One alphabet of the font is enough offline. The others load when they are needed.
+    const names = Object.keys(bundle).filter(n => /\.(js|css)$/.test(n) || /inter-latin-wght-normal.*woff2$/.test(n)).toSorted();
+    const files = ['/', ...names.map(n => `/${n}`), '/icon.svg', '/manifest.webmanifest', '/icons/192.png', '/icons/badge.png'];
+    const code = readFileSync('sw/sw.js', 'utf8'), hash = createHash('sha256').update(code).update(readFileSync('index.html')).update(files.join());
+    this.emitFile({ type: 'asset', fileName: 'sw.js', source: code.replace("'__FILES__'", files.map(f => JSON.stringify(f)).join(',')).replace('__VERSION__', hash.digest('hex').slice(0, 12)) });
+  },
+});
+
 export default defineConfig({
+  plugins: [worker()],
   build: { target: 'es2022', sourcemap: true, chunkSizeWarningLimit: 1200 },
   // A backend running on this computer, reached the same way as online: through the app's own address.
   server: { proxy: { '/api': { target: process.env.API_PROXY ?? 'http://localhost:8080', rewrite: path => path.replace(/^\/api/, '') } } },
