@@ -269,6 +269,8 @@ export class ChainStore implements Store {
 
   /** Testnet only: free test XLM, then a swap of some of it for test USDC. */
   async getTestMoney() {
+    // The wallet may have been funded elsewhere since the last refresh.
+    if (this.state === 'needs-account') await this.readWallet();
     if (this.state === 'needs-account') {
       const res = await fetch(`${config.friendbotUrl}/?addr=${encodeURIComponent(this.address)}`);
       if (!res.ok) throw new Shown('The free test money service is busy. Try again in a minute.');
