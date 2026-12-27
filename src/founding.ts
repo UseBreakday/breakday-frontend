@@ -76,7 +76,7 @@ export function founding(actions: Actions) {
         <label>How easy was Breakday to use?<select class="type" name="rating" required><option value="">Choose a score</option>
           <option value="1">1 · Very difficult</option><option value="2">2 · Difficult</option><option value="3">3 · Okay</option><option value="4">4 · Easy</option><option value="5">5 · Very easy</option></select></label>
         <label>What helped or got in the way?<textarea class="type" rows="3" name="comment" maxlength="1000" placeholder="Optional. Leave out personal details and keys."></textarea></label>
-        <p>Only the Breakday team can read your comment. Sending again replaces your previous response.</p>
+        <p>We email your score and comment to the Breakday team, without your wallet address. Sending again replaces your answer. Erasing your account can’t take back an email already sent.</p>
         <button class="pill dark">Send feedback</button><p role="status" id="fd-sent">${member.answered ? 'Your previous response is saved.' : ''}</p></form>`;
       $('#fd-copy').onclick = async () => {
         try { await navigator.clipboard.writeText(url); if (alive()) $('#fd-shared').textContent = 'Link copied.'; }
@@ -95,7 +95,7 @@ export function founding(actions: Actions) {
         finally { send.disabled = false; }
       };
     }
-    $('#fd-referred').textContent = member.referrals + ' referred wallets funded a new vault.';
+    $('#fd-referred').textContent = member.referrals + (member.referrals === 1 ? ' referred wallet' : ' referred wallets') + ' funded a new vault.';
     if (member.vaults && (!before?.vaults || member.finished !== before.finished)) {
       const card = $<HTMLCanvasElement>('#fd-card');
       draw(card, member.finished);
