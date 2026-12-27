@@ -1,3 +1,5 @@
+import { drawer, receipt, transferButtons } from './transfers';
+import { access, snapshot, converted, equivalent, decimal, readMinor, type Code, type Direction } from './exchange';
 import { acceptReferral, founding, stopFounding } from './founding';
 import './style.css';
 import { api, serviceOn, SignedOut, type InGroup, type Friend, type Me, type Moment, type Note, type Visit } from './api';
@@ -928,6 +930,48 @@ async function tour(): Promise<void> {
   }
 }
 
+/** The currency legs are simulations. The existing vault and wallet are the sole ledger. */
+async function transfer(direction: Direction) {
+  const source = store, pageAtStart = location.hash;
+  if (!loaded || source instanceof SeenStore) { say('Reconnect and refresh your vaults first.'); return; }
+  const order = await drawer(source, direction, isReady, current());
+  if (!order || store !== source || busy || location.hash !== pageAtStart) return;
+  if (order === 'new') { draft = blank(!source.sample); location.hash = '#new'; return; }
+  if (order === 'fund') {
+    if (!source.sample && await ready() && store === source && location.hash === pageAtStart) await transfer(direction);
+    else if (source.sample) say('Open a sample vault to refill your sample wallet.');
+    return;
+  }
+  if ('visit' in order) {
+    if (current()?.id === order.visit) document.querySelector('[data-do=early]')?.scrollIntoView({block:'center'});
+    else location.hash = `#vault-${order.visit}`;
+    return;
+  }
+  const { vault: selected, amount, kind } = order;
+  const result = await run(APPROVE, async () => {
+    if (!source.sample) await source.refresh();
+    const live = source.vaults.find(v => v.id === selected.id);
+    if (!live || store !== source || location.hash !== pageAtStart) throw new Shown('Reopen your vault and try again.');
+    const check = access(live, direction, source.wallet, isReady(live));
+    if (check.kind !== kind || amount > check.max || (kind === 'open' && check.max !== amount)) {
+      throw new Shown('Your balance or lock changed. Review a fresh amount.');
+    }
+    if (kind === 'open') return source.open(live.id);
+    if (kind === 'take') await source.take(live.id, amount);
+    else await source.deposit(live.id, amount);
+    return amount;
+  });
+  if (store !== source) return;
+  if (result.ok) {
+    if (kind === 'open') opened = { id: selected.id, amount: result.value };
+    keep(source);
+    hearSoon();
+  }
+  bar();
+  redraw();
+  if (result.ok && location.hash === pageAtStart) await receipt(order, result.value, source.sample);
+}
+
 /* Buttons that can be on any page */
 document.addEventListener('click', async e => {
   const b = (e.target as Element).closest<HTMLElement>('[data-act],[data-filter],[data-range],[data-archive],[data-face],[data-turn],[data-idea],[data-way],[data-again],[data-cheer],[data-kick],[data-copy],[data-send],[data-card],[data-back]');
@@ -947,6 +991,7 @@ document.addEventListener('click', async e => {
   else if (act?.startsWith('group-')) await groupAct(act);
   if (act === 'give') await giveGift();
   if (act === 'receive') await receive();
+  if (act === 'fx-deposit' || act === 'fx-withdraw') return transfer(act === 'fx-deposit' ? 'deposit' : 'withdraw');
   if (act === 'money-in') await moneyIn();
   if (act === 'money-out') await moneyOut();
   if (b.dataset.card) await shareCard(Number(b.dataset.card));
@@ -1033,7 +1078,7 @@ function vault(): void {
   const short = amount > store.wallet;
   const add = `<div class="card"><h3>Add money</h3><div class="amts" role="group" aria-label="How much to add">${PRESETS.map(a => `<button type="button" data-amt="${a}" aria-pressed="${!typed && units(a) === amount}">$${a}</button>`).join('')}</div><input class="type" id="v-amt" inputmode="decimal" autocomplete="off" aria-label="Or type an amount in dollars" placeholder="Or type an amount" value="${esc(typed)}"><button class="pill dark big full" data-do="add" ${short ? 'disabled' : ''}>${addText()}</button>${store.sample ? '' : '<button type="button" class="quiet more" data-act="money-in">Put money in your wallet</button>'}</div>`;
   const early = v.earlyAt && !day ? `<div class="card"><h3>Opens early, ${esc(withTime(v.earlyAt))}</h3><p class="soft">You can still change your mind.</p><button class="pill dark" style="margin-top:14px" data-do="undo">Keep it shut</button></div>` : '';
-  side.innerHTML = head + (serviceOn && !store.sample ? '<a class="pill soft full" href="#founding">Founding 100 · Progress & feedback</a>' : '') + (day ? `<div class="card"><h3>${v.earlyAt && v.openAt > Date.now() ? 'Your wait is over' : 'You made it'}</h3><p class="soft">Press and hold “Hold to open”. All ${shown(v.saved)} goes straight to your wallet.</p></div>` : early + add + planOf(v) + outCard(v) + addedCard(v, pots.find(p => p.vaultId === v.id), added, store.sample || v.id >= SECOND) + friendCard(v) + facts(v)) + log(v)
+  side.innerHTML = head + transferButtons(!day && !v.earlyAt) + (serviceOn && !store.sample ? '<a class="pill soft full" href="#founding">Founding 100 · Progress & feedback</a>' : '') + (day ? `<div class="card"><h3>${v.earlyAt && v.openAt > Date.now() ? 'Your wait is over' : 'You made it'}</h3><p class="soft">Press and hold “Hold to open”. All ${shown(v.saved)} goes straight to your wallet.</p></div>` : early + add + planOf(v) + outCard(v) + addedCard(v, pots.find(p => p.vaultId === v.id), added, store.sample || v.id >= SECOND) + friendCard(v) + facts(v)) + log(v)
     + (day || v.earlyAt || !canAsk(v) ? '' : '<button class="pill soft big full" data-do="early" style="background:var(--card)">Ask to open it early</button>')
     + (store.sample && !day ? `<p class="demo">Only in the sample: <button data-do="skip">${v.earlyAt ? 'skip the two days' : 'skip to the day'}</button></p>` : '');
   if (day) hold($('#open-it'), p => {
@@ -1178,7 +1223,7 @@ function middle(): void {
   $('#new-mid').innerHTML = {
     kind: () => `<b class="s">${esc(draftName() || 'Name it')}</b>${badge(d.kind, 'xl')}`,
     target: () => `<b>${usd(d.target)}</b>${local(d.target) ? `<span>about ${local(d.target)}</span>` : ''}`,
-    first: () => `<b>${usd(d.first)}</b>${local(d.first) ? `<span>about ${local(d.first)}</span>` : ''}`,
+    first: () => `<b>${usd(d.first)}</b>${firstCode === 'USD' ? '' : '<span>Test USDC · rounded to cents</span>'}`,
     date: () => `<b class="s">${short(d.open)}</b><span>${count(daysAway(), 'day')} away</span>`,
     rule: () => '',
     friend: () => `<b class="s">${esc(d.friend.trim() || 'Who?')}</b>`,
@@ -1198,8 +1243,8 @@ function start(focus?: string): void {
     date: () => ['When should it open?', `<div class="quick">${([[30, '1 month'], [91, '3 months'], [182, '6 months'], [365, '1 year']] as const).map(([n, t]) => `<button type="button" data-gap="${n}" ${pressed(n === daysAway())}>${t}</button>`).join('')}</div><input type="date" id="d-open" aria-label="Or type the date" min="${iso(plus(today(), 1))}" max="${iso(plus(today(), 5 * 365 - 1))}" value="${iso(d.open)}"><p id="d-week"></p>`],
     rule: () => ['What if you need it sooner?', ruleStep(d.rule, d.percent, daysAway())],
     friend: () => ['Who’s your one friend?', `<input type="text" id="d-friend" aria-label="Your friend’s first name" placeholder="Their first name" maxlength="14" autocomplete="off" value="${esc(d.friend)}"><p>They’ll only hear from us if you ask to open it early. They can never touch the money.${mailOn ? '' : ' This part is coming soon.'}</p>`],
-    first: () => ['How much goes in first?', `<div class="quick">${PRESETS.map(a => `<button type="button" data-first="${a}" ${pressed(units(a) === d.first)}>$${a}</button>`).join('')}</div>${typeRow('first', d.first)}<p>You can add more whenever you like.</p>`],
-    lock: () => ['Check it, then shut it', `<dl class="check">${([['For', esc(draftName())], ['Goal', usd(d.target)], ['Opens', full(d.open)], ['Goes in now', `${usd(d.first)}${local(d.first) ? `, about ${local(d.first)}` : ''}`], ...(d.plan ? [['Your plan', `${usd(d.plan.amount)} ${everyText(d.plan)}${d.plan.step ? `, growing by ${usd(d.plan.step)}` : ''}`]] as const : []), ['Need it sooner?', sooner(d.rule, d.percent)], ['Breakday’s fee', 'None']] as const).map(([t, x]) => `<div><dt>${t}</dt><dd>${x}</dd></div>`).join('')}</dl>${d.rule === 'strict' ? `<label class="sure"><input type="checkbox" id="d-sure" ${d.sure ? 'checked' : ''}><span>I understand that nothing can come out before ${full(d.open)}, even in an emergency.</span></label>` : ''}<p>You can’t change the date or the kind of lock after this, and nobody can open it for you. The name, dates and amounts are public on Stellar. It’s test money.</p>${{ wallet: '<p class="soon">Your plan is saved. Joining takes a minute.</p>', money: `<p class="soon">Your wallet needs ${usd(d.first)} of test USDC first.</p>`, none: '' }[missing() ?? 'none']}`],
+    first: () => ['How much goes in first?', `<div class="quick">${PRESETS.map(a => `<button type="button" data-first="${a}" ${pressed(units(a) === d.first)}>$${a}</button>`).join('')}</div>${firstInput(d.first)}`],
+    lock: () => ['Check it, then shut it', `<dl class="check">${([['For', esc(draftName())], ['Goal', usd(d.target)], ['Opens', full(d.open)], ['Goes in now', `${usd(d.first)}${firstCode === 'USD' ? '' : ` ≈ ${firstCode} ${decimal(equivalent(d.first,firstRate))}`}`], ...(d.plan ? [['Your plan', `${usd(d.plan.amount)} ${everyText(d.plan)}${d.plan.step ? `, growing by ${usd(d.plan.step)}` : ''}`]] as const : []), ['Need it sooner?', sooner(d.rule, d.percent)], ['Breakday’s fee', 'None']] as const).map(([t, x]) => `<div><dt>${t}</dt><dd>${x}</dd></div>`).join('')}</dl>${d.rule === 'strict' ? `<label class="sure"><input type="checkbox" id="d-sure" ${d.sure ? 'checked' : ''}><span>I understand that nothing can come out before ${full(d.open)}, even in an emergency.</span></label>` : ''}<p>You can’t change the date or the kind of lock after this, and nobody can open it for you. The name, dates and amounts are public on Stellar. It’s test money.</p>${{ wallet: '<p class="soon">Your plan is saved. Joining takes a minute.</p>', money: `<p class="soon">Your wallet needs ${usd(d.first)} of test USDC first.</p>`, none: '' }[missing() ?? 'none']}`],
   }[s]() as [string, string];
   const need = missing(), next = s === 'lock' && need ? `<button type="button" class="pill white big" data-do="get">${need === 'wallet' ? 'Join to lock it' : 'Get test money'}</button>` : s === 'lock' ? `<button class="hold" id="shut-it" type="button" ${d.rule === 'strict' && !d.sure ? 'disabled' : ''}><i></i><span>Hold to lock</span></button>` : `<button type="button" class="pill white big" data-do="next" ${s === 'kind' && !draftName() ? 'disabled' : ''}>${s === 'friend' && !d.friend.trim() ? 'Skip for now' : 'Next'}</button>`;
   low.innerHTML = `<h1>${question}</h1>${body}<div class="nav2">${at ? '<button type="button" class="pill glass big" data-do="back">Back</button>' : ''}${next}</div><div class="steps" role="img" aria-label="Step ${at + 1} of ${all.length}">${all.map((_, i) => `<i class="${i <= at ? 'on' : ''}"></i>`).join('')}</div>`;
@@ -1216,7 +1261,19 @@ function start(focus?: string): void {
 const fill = () => $('#d-target').style.setProperty('--f', clamp((dollars(draft.target) - 10) / 1990) * 100 + '%');
 /** Type an exact amount, in dollars or in the person's own currency. */
 let mine = false;
-function typeRow(what: 'goal' | 'first', now: bigint): string {
+let firstCode: Code = 'USD', firstRate = snapshot('USD');
+function firstAmount(minor: bigint) {
+  const cent = 100_000n;
+  const sum = (converted(minor, firstRate) + cent / 2n) / cent * cent;
+  return sum > 0n && sum <= MOST ? sum : null;
+}
+function firstInput(sum: bigint) {
+  const label = firstCode === 'USD' ? 'dollars' : firstCode;
+  return `<div class="exact"><input type="text" id="d-first" inputmode="decimal" autocomplete="off" aria-label="Or type the amount in ${label}" value="${decimal(equivalent(sum, firstRate))}">
+    <select id="first-code" aria-label="Deposit currency">${['USD','NGN','GHS'].map(c => `<option ${c === firstCode ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
+    <p>Simulated · 1 test USDC ≈ ${firstRate.label} ${firstCode}${firstRate.fallback ? ' (example rate)' : firstCode === 'USD' ? '' : ' · <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer">ExchangeRate-API</a>'}. No bank payment.</p>`;
+}
+function typeRow(what: 'goal', now: bigint): string {
   const rate = rateFor(), other = prefs.currency !== 'USD' && !!rate, inMine = other && mine;
   return `<div class="exact"><input type="text" id="d-${what}" inputmode="decimal" autocomplete="off" aria-label="Or type the amount${inMine ? ` in ${prefs.currency}` : ' in dollars'}" value="${inMine ? Math.round(dollars(now) * rate!).toLocaleString('en') : usd(now).slice(1)}">${other ? `<div class="unit" role="group" aria-label="Which money to type in"><button type="button" data-unit="usd" aria-pressed="${!inMine}">USD</button><button type="button" data-unit="mine" aria-pressed="${inMine}">${prefs.currency}</button></div>` : '<span>dollars</span>'}</div>`;
 }
@@ -1280,7 +1337,8 @@ $('#new-low').addEventListener('input', e => {
   const field = e.target as HTMLInputElement, next = document.querySelector<HTMLButtonElement>('#new-low [data-do=next]');
   if (field.id === 'd-target') { draft.target = units(Number(field.value)); fill(); poseDraft(); $<HTMLInputElement>('#d-goal').value = mine && rateFor() ? Math.round(dollars(draft.target) * rateFor()!).toLocaleString('en') : usd(draft.target).slice(1); if (next) next.disabled = false; }
   if (field.id === 'd-goal' || field.id === 'd-first') {
-    const n = typedAmount(field.value);
+    const minor = readMinor(field.value);
+    const n = field.id === 'd-goal' ? typedAmount(field.value) : minor ? firstAmount(minor) : null;
     if (next) next.disabled = !n;
     if (n && field.id === 'd-goal') { draft.target = n; $<HTMLInputElement>('#d-target').value = String(dollars(n)); fill(); }
     if (n && field.id === 'd-first') { draft.first = n; for (const b of document.querySelectorAll<HTMLElement>('[data-first]')) b.setAttribute('aria-pressed', String(units(Number(b.dataset.first)) === n)); }
@@ -1293,6 +1351,11 @@ $('#new-low').addEventListener('input', e => {
 $('#new-low').addEventListener('change', e => {
   const field = e.target as HTMLInputElement, day = field.id === 'd-open' ? fromIso(field.value) : null;
   if (day) setDay(daysUntil(day.getTime()));
+  if (field.id === 'first-code') {
+    firstCode = field.value as Code;
+    firstRate = snapshot(firstCode);
+    start('#first-code');
+  }
   if (field.id === 'd-sure') { draft.sure = field.checked; start('#d-sure'); }
 });
 $('#new-low').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.target as Element).matches('input[type=text]')) document.querySelector<HTMLElement>('#new-low [data-do=next]')?.click(); });
@@ -1485,6 +1548,7 @@ function route(): void {
   if (next === 'profile') $('#v-profile').innerHTML = profile(scene(), me);
   if (next === 'notices') { const all = notices(scene(), letters); $('#v-notices').innerHTML = inbox(all, scene()); if (all[0] && all[0].at > prefs.noticesSeenAt * 1000) setPrefs({ noticesSeenAt: Math.ceil(all[0].at / 1000) }); }
   if (next === 'vault') { hang('#sky-vault'); vault(); void lookUp(); }
+  if (next === 'new' && changed) { firstCode = 'USD'; firstRate = snapshot(firstCode); }
   if (next === 'new') { hang('#sky-new'); start(); }
   if (next === 'friend') { hang('#sky-friend'); void arrive(mailed![1]!, mailed![2]!); }
   root.style.scrollBehavior = '';
