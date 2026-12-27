@@ -34,7 +34,7 @@ export function planForm(v: Vault, p: Plan | undefined): string {
 /* On the dashboard */
 export function upNext(s: Scene, plans: Plan[]): string {
   const list = plans.filter(p => !p.paused).map(p => ({ p, v: s.store.vaults.find(v => v.id === p.vaultId), next: nextTurn(p, s.moments ?? []) })).filter(x => x.v && !x.v.closed && !s.ready(x.v)).toSorted((a, b) => a.next.at.getTime() - b.next.at.getTime()).slice(0, 5);
-  return list.length ? `<h2 class="sec">Your plans</h2><div class="list pacing">${list.map(({ p, v, next }) => `<div>${badge(v!.kind, 'sm')}<b>${esc(v!.name)}</b><span class="plan">${shown(next.amount)}, ${isToday(next.at) || next.at < today() ? 'today' : short(next.at)}<small>${everyText(p)}</small></span><button type="button" class="pill ${next.at <= today() ? 'dark' : 'soft'}" data-turn="${v!.id}">Add</button></div>`).join('')}</div>` : '';
+  return list.length ? `<h2 class="sec">Your plans</h2><div class="list pacing">${list.map(({ p, v, next }) => `<div>${badge(v!.kind, 'sm')}<b>${esc(v!.name)}</b><span class="due">${shown(next.amount)}, ${isToday(next.at) || next.at < today() ? 'today' : short(next.at)}<small>${everyText(p)}</small></span><button type="button" class="pill ${next.at <= today() ? 'dark' : 'soft'}" data-turn="${v!.id}">Add</button></div>`).join('')}</div>` : '';
 }
 export function unspent(skips: Skip[]): string {
   const month = skips.filter(x => x.at >= monthStart(Date.now()).getTime());

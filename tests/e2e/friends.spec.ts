@@ -123,7 +123,8 @@ test('a friend says yes, writes, and can stop', async ({ page }) => {
   expect(calls.every(c => c.path.startsWith('GET'))).toBe(true);
   await page.getByRole('button', { name: 'Yes, I’m in' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('They asked to open it early.');
-  await expect.poll(() => page.evaluate(() => { const top = document.querySelector('#friend-low h1')!.getBoundingClientRect().top, mid = document.querySelector('#friend-mid')!.getBoundingClientRect(), ring = innerWidth <= 600 ? innerWidth * 0.33 : document.querySelector('#sky-friend')!.clientHeight * 0.195; return top - (mid.top + mid.bottom) / 2 - ring; })).toBeGreaterThan(0);
+  // The light, measured, always ends above the words.
+  await expect.poll(() => page.evaluate(() => document.querySelector('#friend-low h1')!.getBoundingClientRect().top - (() => { const m = document.querySelector<HTMLElement>('#friend-mid')!, b = m.getBoundingClientRect(); return b.top + b.height / 2 + parseFloat(m.style.getPropertyValue('--r')) * 1.15; })())).toBeGreaterThan(0);
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   await page.getByRole('button', { name: 'Send it to them' }).click();
   await expect(page.locator('#toast')).toContainText('Write something first');
