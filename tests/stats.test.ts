@@ -71,3 +71,9 @@ test('broken saved settings fall back to sensible ones', () => {
   expect(clean('nonsense')).toEqual(fresh());
   expect(clean({ currency: 'XXX', avatar: -1, monthlyGoal: '1e9', archived: ['a', 2], notify: { quiet: { from: 30, to: 1 }, day: false } })).toMatchObject({ currency: 'USD', avatar: 0, monthlyGoal: '', archived: [2], notify: { quiet: null, day: false, before: true } });
 });
+
+test('weekly commitment ignores duplicate deposits and early requests', () => {
+  const first = put(at(2026, 12, 1), 1);
+  const last = put(at(2026, 12, 22), 1);
+  expect(consistency([first, first, last, { ...first, at: at(2026, 12, 9), type: 'early_asked' }], now)).toBe(50);
+});

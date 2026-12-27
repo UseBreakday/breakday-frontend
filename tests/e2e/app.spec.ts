@@ -163,3 +163,12 @@ test('a remembered wallet with no connection offers another try', async ({ page 
   // The blocked requests are the point of this test. Anything else is a real problem.
   problems = problems.filter(p => !/Failed to load|Network|fetch|ERR_FAILED/i.test(p));
 });
+
+test('waiting vault walkthrough separates sample and ledger evidence', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Testnet receipts' }).click();
+  await expect(page.locator('main')).toContainText('unsigned simulation');
+  await expect(page.locator('ol a')).toHaveCount(4);
+  await expect(page.locator('main')).toContainText('older contract');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
