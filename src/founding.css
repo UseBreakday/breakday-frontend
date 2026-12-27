@@ -18,6 +18,9 @@
 .fd-steps p,#fd-tools p,.fd-data p{color:var(--soft);margin-top:10px}
 #fd-tools{grid-template-columns:1fr 1fr}
 #fd-tools>*{display:flex;flex-direction:column;gap:14px;align-items:start}
+#fd-tools .form{margin-top:0}
+#fd-tools input{margin:0;padding:0 18px;text-align:left}
+a.fd-label{padding:14px 18px}
 #fd-tools :is(label,input,select,textarea,canvas){width:100%}
 #fd-tools textarea{height:auto;resize:vertical;font:inherit;padding:14px}
 #fd-tools canvas{border-radius:18px}
