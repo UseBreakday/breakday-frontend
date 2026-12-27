@@ -77,3 +77,11 @@ test('weekly commitment ignores duplicate deposits and early requests', () => {
   const last = put(at(2026, 12, 22), 1);
   expect(consistency([first, first, last, { ...first, at: at(2026, 12, 9), type: 'early_asked' }], now)).toBe(50);
 });
+
+test('weeks missed since the last deposit lower the weekly score, and only this week is let off', () => {
+  const ago = (weeks: number) => put(now - weeks * 7 * 86_400_000, 1);
+  expect(consistency([ago(1), ago(2), ago(3)], now)).toBe(100);
+  expect(consistency([ago(2), ago(3)], now)).toBe(67);
+  expect(consistency([ago(8), ago(9), ago(10), ago(11)], now)).toBe(36);
+  expect(consistency([ago(30)], now)).toBe(0);
+});

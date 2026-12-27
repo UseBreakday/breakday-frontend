@@ -64,7 +64,9 @@ export function consistency(all: Moment[], now = Date.now()): number | null {
   if (!paid.length) return null;
   const first = weekStart(Math.min(...paid.map(m => m.at))).getTime(), weeks = new Set(paid.map(m => weekStart(m.at).getTime()));
   let n = 0, hit = 0;
-  for (let at = weekStart(now); n < 12 && at.getTime() >= first; at = plus(at, -7)) { if (weeks.has(at.getTime())) hit++; else if (!n) continue; n++; }
+  // Only this week is let off, because it isn't over yet. Every other week without a deposit counts as missed.
+  const current = weekStart(now).getTime();
+  for (let at = weekStart(now); n < 12 && at.getTime() >= first; at = plus(at, -7)) { if (weeks.has(at.getTime())) hit++; else if (at.getTime() === current) continue; n++; }
   return n ? Math.round(hit / n * 100) : 0;
 }
 
