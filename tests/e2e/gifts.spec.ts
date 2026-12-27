@@ -130,7 +130,7 @@ test('adding to someone’s vault says it can’t be undone, then leaves a messa
   await expect(page.locator('#friend-low')).toContainText('you can’t take it back');
   await expect(page.locator('#friend-low')).toContainText('Ada can take it out at any time.');
   await expect(page.locator('#friend-mid')).toHaveText('62%of the way there');
-  await expect(page.getByRole('button', { name: 'Connect a wallet to add' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Join to add' })).toBeVisible();
   await fits(page);
   await real(page, null);
   await page.getByRole('button', { name: '$10' }).click();
