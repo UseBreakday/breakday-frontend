@@ -10,6 +10,28 @@ export const clamp = (x: number, a = 0, b = 1): number => Math.min(b, Math.max(a
 export const calm = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const phone = (): boolean => innerWidth <= 600;
 
+/**
+ * Pressing a button first takes someone out of the field they were in. If the page redraws at that moment,
+ * the button they are pressing is replaced and nothing happens. So redrawing waits until the press is over.
+ */
+let pressing = false, over = 0;
+const waiting = new Set<() => void>();
+const release = () => { clearTimeout(over); pressing = false; const all = [...waiting]; waiting.clear(); for (const f of all) f(); };
+// The sums in this app are also tested where there is no page.
+const page = typeof document === 'undefined' ? null : globalThis;
+page?.addEventListener('pointerdown', () => { clearTimeout(over); pressing = true; }, true);
+page?.addEventListener('click', () => { if (pressing) { clearTimeout(over); over = window.setTimeout(release); } }, true);
+for (const name of ['pointerup', 'pointercancel']) page?.addEventListener(name, () => { if (pressing) { clearTimeout(over); over = window.setTimeout(release, 350); } }, true);
+export function afterPress(draw: () => void): void { if (pressing) waiting.add(draw); else draw(); }
+
+/** Redraws a page, and leaves its row of filters scrolled where it was. */
+export function inPlace(el: HTMLElement, html: string): void {
+  const left = el.querySelector('.chips')?.scrollLeft ?? 0;
+  el.innerHTML = html;
+  const row = el.querySelector('.chips');
+  if (row) row.scrollLeft = left;
+}
+
 let hide = 0;
 export function say(text: string, ms = 3600): void {
   const el = $('#toast');

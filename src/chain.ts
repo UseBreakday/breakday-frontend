@@ -96,10 +96,9 @@ export class ChainStore implements Store {
   state: WalletState = 'ready';
   vaults: Vault[] = [];
   gifts: Gift[] = [];
-  private readonly server = new rpc.Server(config.rpcUrl);
   private readonly me: xdr.ScVal;
 
-  constructor(private readonly signer: Signer) {
+  constructor(private readonly signer: Signer, private readonly server: Pick<rpc.Server, 'getAccount' | 'simulateTransaction' | 'prepareTransaction' | 'sendTransaction' | 'getTransaction'> = new rpc.Server(config.rpcUrl), private readonly pause = (ms: number): Promise<void> => new Promise(r => { setTimeout(r, ms); })) {
     this.address = signer.address;
     this.me = new Address(signer.address).toScVal();
   }
@@ -110,7 +109,7 @@ export class ChainStore implements Store {
 
   private async read<T>(contract: string, method: string, ...args: xdr.ScVal[]): Promise<T> {
     const tx = this.builder(new Account(READER, '0')).addOperation(new Contract(contract).call(method, ...args)).setTimeout(60).build();
-    const sim = await this.server.simulateTransaction(tx);
+    const sim = await this.again(() => this.server.simulateTransaction(tx));
     if (rpc.Api.isSimulationError(sim)) throw new Error(sim.error);
     if (!sim.result) throw new Error('The network sent an empty answer.');
     return scValToNative(sim.result.retval) as T;
@@ -120,21 +119,51 @@ export class ChainStore implements Store {
   private async send(tx: Transaction): Promise<rpc.Api.GetSuccessfulTransactionResponse> {
     const signed = TransactionBuilder.fromXDR(await this.signer.sign(tx.toXDR()), config.passphrase) as Transaction;
     if (!sameBytes(signed.hash(), tx.hash())) throw new Shown('Your wallet changed the request, so we stopped it. Nothing was sent.');
-    const sent = await this.server.sendTransaction(signed);
-    if (sent.status === 'ERROR') throw new Shown('Stellar refused that. Nothing was taken. Please try again.');
-    if (sent.status === 'TRY_AGAIN_LATER') throw new Shown('Stellar is busy. Nothing was taken. Try again in a minute.');
-    const result = await this.server.pollTransaction(sent.hash, { attempts: 45, sleepStrategy: () => 1500 });
-    if (result.status === rpc.Api.GetTransactionStatus.SUCCESS) return result;
-    if (result.status === rpc.Api.GetTransactionStatus.FAILED) throw new Shown('It didn’t go through. Your money hasn’t moved.');
-    throw new Shown('We’re not sure that went through yet. Wait two minutes and refresh before you try again.');
+    // Sending the same signed request again is safe: Stellar takes it once at most.
+    let unsure = false;
+    for (let i = 0; ; i++) {
+      try {
+        const sent = await this.server.sendTransaction(signed);
+        // After an answer that got lost, a refusal can simply mean that it is already done.
+        if (sent.status === 'ERROR' && !unsure) throw new Shown('Stellar refused that. Nothing was taken. Please try again.');
+        if (sent.status !== 'TRY_AGAIN_LATER') break;
+        if (i > 3) { if (unsure) break; throw new Shown('Stellar is busy. Nothing was taken. Try again in a minute.'); }
+      } catch (error) {
+        if (error instanceof Shown) throw error;
+        unsure = true;
+        if (i > 3) break;
+      }
+      await this.pause(1000 * (i + 1));
+    }
+    return this.outcome([...signed.hash()].map(b => b.toString(16).padStart(2, '0')).join(''), Number(signed.timeBounds?.maxTime ?? 0));
   }
+
+  /** Asks until Stellar says what happened. A lost connection on the way is never taken for an answer. */
+  private async outcome(hash: string, until: number): Promise<rpc.Api.GetSuccessfulTransactionResponse> {
+    for (let i = 0; i < 110; i++) {
+      const r = await this.server.getTransaction(hash).catch(() => null);
+      if (r?.status === rpc.Api.GetTransactionStatus.SUCCESS) return r;
+      if (r?.status === rpc.Api.GetTransactionStatus.FAILED) throw new Shown('It didn’t go through. Your money hasn’t moved.');
+      // Every request has a last moment. Once Stellar is past it, this one can never happen.
+      if (r && until && Number(r.latestLedgerCloseTime) > until) throw new Shown('It didn’t go through in time. Your money hasn’t moved. Please try again.');
+      await this.pause(1500);
+    }
+    throw new Shown('We lost the connection, so we’re not sure that went through. Look at your vaults in a few minutes before you try again.');
+  }
+
+  /** For questions, which can be asked again as often as needed. */
+  private async again<T>(ask: () => Promise<T>): Promise<T> {
+    for (let i = 0; ; i++) try { return await ask(); } catch (error) { if (i > 2 || error instanceof Shown) throw error; await this.pause(700 * (i + 1)); }
+  }
+  /** After something is done, looking at the new state must never make it seem undone. */
+  private async catchUp(): Promise<void> { await this.refresh().catch(async () => { await this.pause(3000); await this.refresh().catch(error => { console.warn('Stellar has it, but we couldn’t look again yet.', error); }); }); }
 
   /** Stellar's id for the last thing that was confirmed. */
   private last = '';
   private async call<T>(id: string, method: string, ...args: xdr.ScVal[]): Promise<T> {
-    const source = await this.server.getAccount(this.address);
+    const source = await this.again(() => this.server.getAccount(this.address));
     const tx = this.builder(source).addOperation(new Contract(id).call(method, this.me, ...args)).setTimeout(120).build();
-    const sim = await this.server.simulateTransaction(tx);
+    const sim = await this.again(() => this.server.simulateTransaction(tx));
     if (rpc.Api.isSimulationError(sim)) throw new Shown(explain(sim.error));
     if (rpc.Api.isSimulationRestore(sim)) await this.restore(source, sim);
     const ready = rpc.Api.isSimulationRestore(sim) ? await this.server.prepareTransaction(
@@ -167,9 +196,8 @@ export class ChainStore implements Store {
   }
 
   private async readWallet() {
-    const res = await fetch(`${config.horizonUrl}/accounts/${this.address}`);
+    const res = await this.again(async () => { const r = await fetch(`${config.horizonUrl}/accounts/${this.address}`); if (!r.ok && r.status !== 404) throw new Error('Could not read the wallet.'); return r; });
     if (res.status === 404) { this.wallet = 0n; this.state = 'needs-account'; return; }
-    if (!res.ok) throw new Error('Could not read the wallet.');
     const { balances } = (await res.json()) as { balances: { asset_code?: string; asset_issuer?: string; balance: string }[] };
     const line = balances.find(b => b.asset_code === 'USDC' && b.asset_issuer === config.usdcIssuer);
     if (!line) { this.wallet = 0n; this.state = 'needs-usdc'; return; }
@@ -182,12 +210,12 @@ export class ChainStore implements Store {
   private at(id: number): [string, xdr.ScVal] { return id >= SECOND ? [config.vaultsId, u32(id - SECOND)] : [config.contractId, u32(id)]; }
   private async change<T>(id: number, method: string, ...args: xdr.ScVal[]): Promise<T> {
     const [contract, n] = this.at(id), value = await this.call<T>(contract, method, n, ...args);
-    await this.refresh();
+    await this.catchUp();
     return value;
   }
   async create(v: NewVault) {
     const id = await this.call<number>(config.vaultsId, 'create', planOf(v), i128(v.first));
-    await this.refresh();
+    await this.catchUp();
     return Number(id) + SECOND;
   }
   async deposit(id: number, amount: bigint) { await this.change(id, 'deposit', i128(amount)); return this.last; }
@@ -199,20 +227,20 @@ export class ChainStore implements Store {
   async contribute(owner: string, id: number, amount: bigint) {
     await this.call(config.vaultsId, 'contribute', who(owner), u32(id - SECOND), i128(amount));
     const tx = this.last;
-    await this.refresh();
+    await this.catchUp();
     return tx;
   }
   async give(g: NewGift) {
     const id = await this.call<number>(config.vaultsId, 'give', who(g.recipient), planOf({ ...g, target: g.amount }), i128(g.amount));
-    await this.refresh();
+    await this.catchUp();
     return Number(id);
   }
   async accept(giver: string, gift: number) {
     const id = await this.call<number>(config.vaultsId, 'accept', who(giver), u32(gift));
-    await this.refresh();
+    await this.catchUp();
     return Number(id) + SECOND;
   }
-  async takeBack(gift: number) { await this.call(config.vaultsId, 'take_back', u32(gift)); await this.refresh(); }
+  async takeBack(gift: number) { await this.call(config.vaultsId, 'take_back', u32(gift)); await this.catchUp(); }
   async canHold(address: string) {
     const res = await fetch(`${config.horizonUrl}/accounts/${address}`);
     if (res.status === 404 || res.status === 400) return false;
@@ -232,10 +260,10 @@ export class ChainStore implements Store {
   }
   async pay(to: string, amount: bigint, memo?: Memo) {
     const whole = amount / UNIT, part = String(amount % UNIT).padStart(7, '0');
-    const b = this.builder(await this.server.getAccount(this.address)).addOperation(Operation.payment({ destination: to, asset: new Asset('USDC', config.usdcIssuer), amount: `${whole}.${part}` })).setTimeout(120);
+    const b = this.builder(await this.again(() => this.server.getAccount(this.address))).addOperation(Operation.payment({ destination: to, asset: new Asset('USDC', config.usdcIssuer), amount: `${whole}.${part}` })).setTimeout(120);
     if (memo) b.addMemo(memo.type === 'id' ? StellarMemo.id(memo.value) : StellarMemo.text(memo.value));
     const done = await this.send(b.build());
-    await this.refresh();
+    await this.catchUp();
     return done.txHash;
   }
 
@@ -256,6 +284,6 @@ export class ChainStore implements Store {
       .addOperation(Operation.pathPaymentStrictReceive({ sendAsset: Asset.native(), sendMax: (Number(quote.source_amount) * 1.05).toFixed(7), destination: this.address, destAsset: usdc, destAmount: TEST_USDC.toString() }))
       .setTimeout(120).build();
     await this.send(tx);
-    await this.refresh();
+    await this.catchUp();
   }
 }

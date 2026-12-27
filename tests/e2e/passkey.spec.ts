@@ -59,10 +59,10 @@ test('the key is shown only to its owner, and really is the key', async ({ page 
   const sheet = page.locator('#sheet');
   await expect(sheet).toContainText('Anyone who has the copy can take your money');
   await sheet.getByRole('button', { name: 'Show my key' }).click();
-  const secret = (await page.locator('.key').textContent())!.replace(/\s/g, '');
+  const secret = (await page.locator('.secret').textContent())!.replace(/\s/g, '');
   expect(Keypair.fromSecret(secret).publicKey()).toBe((await saved(page))!.address);
   await sheet.getByRole('button', { name: 'I’ve saved it' }).click();
-  await expect(page.locator('.key')).toHaveCount(0);
+  await expect(page.locator('.secret')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'See my key again' })).toBeVisible();
   expect((await saved(page))!.backed).toBe(true);
   // Someone else holding the phone can't unlock it.
@@ -70,7 +70,7 @@ test('the key is shown only to its owner, and really is the key', async ({ page 
   await cdp.send('WebAuthn.setUserVerified', { authenticatorId, isUserVerified: false });
   await sheet.getByRole('button', { name: 'Show my key' }).click();
   await expect(page.locator('#toast')).toContainText('cancelled', { timeout: 20_000 });
-  await expect(page.locator('.key')).toHaveCount(0);
+  await expect(page.locator('.secret')).toHaveCount(0);
 });
 
 test('every approval says what it is first, and “Not now” signs nothing', async ({ page }) => {

@@ -1,4 +1,5 @@
 import { config } from './config';
+import { ask } from './dom';
 import { Shown } from './types';
 
 export type WalletName = 'varial' | 'albedo' | 'passkey';
@@ -12,7 +13,29 @@ export interface Wallet {
 }
 
 const varial = () => import('@stellar/varial-sdk');
-const albedo = async () => (await import('@albedo-link/intent')).default;
+type Albedo = typeof import('@albedo-link/intent').default;
+/**
+ * Albedo answers from its own window, and says nothing if that window is closed or never opens.
+ * Waiting for it then would last forever, so this watches the window too.
+ */
+async function albedo<T>(question: (a: Albedo) => Promise<T>): Promise<T> {
+  const lib = (await import('@albedo-link/intent')).default;
+  for (let tries = 0; ; tries++) {
+    const open = window.open;
+    let shown: Window | null | undefined, answer: Promise<T>;
+    window.open = (...a) => (shown = open.apply(window, a));
+    try { answer = question(lib); } finally { window.open = open; }
+    if (shown === null) {
+      answer.catch(() => {});
+      // Browsers only let a window open right after a press, and getting ready can take longer than that.
+      if (tries || (await ask('<h2>Open Albedo</h2><p>Your browser stopped Albedo’s window from opening by itself.</p><div class="st"><button class="pill dark big full" data-x="open" autofocus>Open Albedo</button><button class="pill soft big full" data-x="no">Not now</button></div>')) !== 'open') throw new Error('No window');
+      continue;
+    }
+    let watch = 0;
+    const closed = new Promise<never>((_, no) => { watch = window.setInterval(() => { if (shown?.closed) { clearInterval(watch); setTimeout(() => { no(new Error('Closed')); }, 700); } }, 400); });
+    try { return await Promise.race([answer, closed]); } finally { clearInterval(watch); }
+  }
+}
 
 export async function hasVarial(): Promise<boolean> {
   try {
@@ -42,7 +65,7 @@ export async function connect(name: AppName): Promise<Wallet> {
     return restore('varial', r.address);
   }
   try {
-    const r = await (await albedo()).publicKey({ require_existing: false });
+    const r = await albedo(a => a.publicKey({ require_existing: false }));
     return restore('albedo', r.pubkey);
   } catch {
     throw new Shown('Your wallet wasn’t connected. You can try again any time.');
@@ -63,7 +86,7 @@ export function restore(name: AppName, address: string): Wallet {
         return r.signedTxXdr;
       }
       try {
-        const r = await (await albedo()).tx({ xdr, network: 'testnet', pubkey: address, submit: false });
+        const r = await albedo(a => a.tx({ xdr, network: 'testnet', pubkey: address, submit: false }));
         return r.signed_envelope_xdr;
       } catch {
         throw new Shown('Nothing was sent, because it wasn’t approved in your wallet.');
