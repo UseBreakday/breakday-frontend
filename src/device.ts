@@ -16,8 +16,8 @@ export async function install(): Promise<boolean> {
 }
 
 let worker: Promise<ServiceWorkerRegistration | null> = Promise.resolve(null);
-/** `changed` runs when something here should be drawn again, `newer` when a new version is ready, `go` when a notification was tapped. */
-export function startDevice({ changed, newer, go }: { changed: () => void; newer: (refresh: () => void) => void; go: (to: string) => void }): void {
+/** `changed` runs when something here should be drawn again, `newer` when a new version is ready, `idle` says if the page can reload unseen, `go` when a notification was tapped. */
+export function startDevice({ changed, newer, idle, go }: { changed: () => void; newer: (refresh: () => void) => void; idle: () => boolean; go: (to: string) => void }): void {
   addEventListener('beforeinstallprompt', e => { e.preventDefault(); offer = e as InstallEvent; changed(); });
   addEventListener('appinstalled', () => { offer = null; changed(); });
   if (!('serviceWorker' in navigator) || import.meta.env.DEV) return;
@@ -26,7 +26,12 @@ export function startDevice({ changed, newer, go }: { changed: () => void; newer
   worker = workers.register('/sw.js').then(r => {
     const tell = (w: ServiceWorker | null) => {
       if (!w || !workers.controller) return;
-      const ask = () => { if (w.state === 'installed') newer(() => { workers.addEventListener('controllerchange', () => { location.reload(); }, { once: true }); w.postMessage('refresh'); }); };
+      const refresh = () => { workers.addEventListener('controllerchange', () => { location.reload(); }, { once: true }); w.postMessage('refresh'); };
+      const ask = () => {
+        if (w.state !== 'installed') return;
+        newer(refresh);
+        document.addEventListener('visibilitychange', () => { if (document.hidden && w.state === 'installed' && idle()) refresh(); });
+      };
       ask();
       w.addEventListener('statechange', ask);
     };

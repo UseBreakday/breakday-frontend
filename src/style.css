@@ -150,7 +150,7 @@ dialog .form label.tog{display:flex;align-items:center;justify-content:space-bet
 /* an old copy, the installed app */
 .stale:empty{display:none}div.stale{position:fixed;z-index:19;left:50%;bottom:22px;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 24px);display:flex;align-items:center;gap:14px;padding:9px 9px 9px 20px;border-radius:26px;background:#ffd9a0;color:#2b1700;font-size:15px;line-height:1.35}div.stale button{flex:none;min-height:40px;padding:0 16px;border-radius:99px;background:#2b1700;color:#fff;font-weight:600}
 @media(max-width:600px){div.stale{bottom:86px;width:calc(100vw - 24px);justify-content:space-between}}
-.how~.pill{margin-top:20px}#newer{background:var(--ink);color:var(--card)}#newer button{background:var(--card);color:var(--ink)}.how{text-align:left;padding-left:24px;display:grid;gap:12px;margin:18px 0;font-size:17px;line-height:1.45}.stale:not(:empty)~#newer{display:none}
+.how~.pill{margin-top:20px}body[data-view=home] #newer{display:none}#newer{background:var(--ink);color:var(--card)}#newer button{background:var(--card);color:var(--ink)}.how{text-align:left;padding-left:24px;display:grid;gap:12px;margin:18px 0;font-size:17px;line-height:1.45}.stale:not(:empty)~#newer{display:none}
 body:has(.stale:not(:empty)) .view.app,body:has(.stale:not(:empty)) #v-vault{padding-bottom:210px}
 
 /* ---- One system for every screen, after Apple's Human Interface Guidelines ---- */
