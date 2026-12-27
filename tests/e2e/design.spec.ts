@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
+// Still pictures measure the same and leave the test computer free for the others.
+test.use({ contextOptions: { reducedMotion: 'reduce' } });
 /** The faults a design review found once, so they can't quietly come back. */
 test.beforeEach(async ({ page }) => { await page.addInitScript(() => localStorage.setItem('breakday-settings', JSON.stringify({ toured: true, displayName: 'Ada', badges: ['first', 'vault-1'] }))); await page.route('**/api/v1/**', r => r.fulfill({ status: 404, json: { error: { code: 'x', message: 'x' } } })); });
 const PAGES = ['vaults', 'insights', 'notices', 'profile', 'coach', 'ideas', 'groups', 'gifts', 'vault-0', 'vault-1', 'new'];
