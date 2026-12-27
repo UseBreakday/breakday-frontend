@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { Account, Contract, Keypair, nativeToScVal, Address, TransactionBuilder } from '@stellar/stellar-sdk';
+import { Account, Asset, Contract, Keypair, nativeToScVal, Address, Operation, TransactionBuilder } from '@stellar/stellar-sdk';
 
 const NET = 'Test SDF Network ; September 2015', VAULTS = 'CCILSO3W3TLQHSCKO23IOR75WZUMI7ALKVVWF55ZIRI7PXABMOZHVT5G';
 /** A phone with a passkey keeper that answers by itself. `able` is whether it can give us a key at all. */
@@ -89,6 +89,13 @@ test('every approval says what it is first, and “Not now” signs nothing', as
   const signed = TransactionBuilder.fromXDR(await yes, NET);
   expect(Keypair.fromPublicKey(address).verify(tx.hash(), signed.signatures[0]!.signature)).toBe(true);
   expect(await sign(ask('steal').toXDR())).toContain('wasn’t one of ours');
+
+  // A payment shows the whole address, with nothing on top of it.
+  const pay = new TransactionBuilder(new Account(address, '1'), { fee: '100', networkPassphrase: NET }).addOperation(Operation.payment({ destination: Keypair.random().publicKey(), asset: new Asset('USDC', 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5'), amount: '5' })).setTimeout(60).build(), stopped = sign(pay.toXDR());
+  await expect(sheet).toContainText('Goes to');
+  expect(await sheet.locator('.facts div').evaluateAll(rows => rows.every(r => { const [t, d] = [...r.children].map(e => { const x = document.createRange(); x.selectNodeContents(e); return x.getBoundingClientRect(); }); return t!.right < d!.left; }))).toBe(true);
+  await sheet.getByRole('button', { name: 'Not now' }).click();
+  await stopped;
 });
 
 test('a phone that can’t do it says so, and still offers the other ways', async ({ page }) => {
