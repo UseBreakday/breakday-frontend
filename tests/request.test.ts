@@ -1,4 +1,4 @@
-import { Account, Address, Asset, Contract, Keypair, nativeToScVal, Operation, TransactionBuilder, xdr } from '@stellar/stellar-sdk';
+import { Account, Address, Asset, Contract, Keypair, Memo, nativeToScVal, Operation, TransactionBuilder, xdr } from '@stellar/stellar-sdk';
 import { describe, expect, it } from 'vitest';
 import { config } from '../src/config';
 import { understand } from '../src/request';
@@ -34,8 +34,22 @@ describe('what a passkey will sign', () => {
     refuses(swap(other));
     refuses(swap(me, new Asset('USDC', other)));
   });
-  it('refuses anything that would move money or change the account', () => {
-    refuses(made([Operation.payment({ destination: other, asset: USDC, amount: '5' })]));
+  it('shows who gets a payment, how much, and the memo', () => {
+    const pay = (o: object = {}, memo?: Memo) => { const b = new TransactionBuilder(new Account(me, '1'), { fee: '1000', networkPassphrase: NET }).addOperation(Operation.payment({ destination: other, asset: USDC, amount: '12.5', ...o })).setTimeout(60); if (memo) b.addMemo(memo); return b.build().toXDR(); };
+    const r = understand(pay({}, Memo.id('77')), me);
+    expect(r.title).toBe('Send $12.50');
+    expect(r.facts.map(f => f[1].replaceAll(' ', ''))).toEqual(['$12.50', other, '77']);
+    expect(understand(pay({}, Memo.text('rent <b>')), me).facts.at(-1)).toEqual(['Memo text', 'rent <b>']);
+    refuses(pay({ asset: Asset.native() }));
+    refuses(pay({ asset: new Asset('USDC', other) }));
+    refuses(pay({ destination: config.usdcIssuer }));
+    refuses(pay({ destination: me }));
+    refuses(pay({ amount: '12.5000001' }));
+    refuses(pay({}, Memo.hash('ab'.repeat(32))));
+    refuses(made([Operation.payment({ destination: other, asset: USDC, amount: '1' }), Operation.payment({ destination: other, asset: USDC, amount: '900' })]));
+  });
+  it('refuses anything that would change the account or use money another way', () => {
+    refuses(made([Operation.createAccount({ destination: other, startingBalance: '5' })]));
     refuses(made([Operation.accountMerge({ destination: other })]));
     refuses(made([Operation.setOptions({ signer: { ed25519PublicKey: other, weight: 1 } })]));
     refuses(made([args(config.usdcId, 'transfer', who(me), who(other), i128($5))]));

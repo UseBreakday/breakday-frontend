@@ -45,5 +45,7 @@ export class SeenStore implements Store {
   accept() { return this.no(); }
   takeBack() { return this.no(); }
   canHold() { return this.no(); }
+  payee() { return this.no(); }
+  pay() { return this.no(); }
   getTestMoney() { return this.no(); }
 }

@@ -7,7 +7,7 @@ import { allowTaps, canInstall, install, lookAtTaps, renewTaps, startDevice, sta
 import { planned, scrub, showHome, startHome } from './home';
 import { bars, line } from './charts';
 import { about, local, rateFor, setRates, shown, toUsd } from './currency';
-import { csv, pdf, save } from './export';
+import { csv, pdf, save, explorer } from './export';
 import { CATEGORIES, everyText, again, IDEAS, nextTurn, type Category, type Hopes, type Plan, type Skip } from './habits';
 import { advicePanel, coachPage, coachStart, earned, ideasPage, medal, planCard, planForm } from './habit-screens';
 import { badge } from './icons';
@@ -24,6 +24,7 @@ import { addPage, addedCard, brief, giftForm, giftPage, giftsPage, isAddress, OC
 import { canAsk, MIN_GIFT, RULES, STRICT_DAYS, takeable } from './rules';
 import { KIND_ORDER, SECOND, Shown, type Kind, type NewGift, type Rule, type Store, type Vault } from './types';
 import { connect, hasVarial, restore, type Wallet } from './wallet';
+import { addressIn, confirmSheet, goodId, memoBytes, receiveSheet, sendForm, type Memo } from './pay';
 import { canPasskey, elsewhere, unlockWord } from './support';
 
 const KINDS: Record<Kind, { name: string; noun: string; target: number; hue: [number, number]; open: () => Date }> = {
@@ -198,10 +199,11 @@ function bar(): void {
 $('#nav-wallet').addEventListener('click', async () => {
   if (store.sample) { if (await join()) location.hash = '#vaults'; return; }
   const a = store.address!;
-  const choice = await ask(`<h2>${shown(store.wallet)}</h2><p>Test USDC in your wallet, ready to save${about(store.wallet) ? `, ${about(store.wallet)}` : ''}.</p><p class="soft" title="${esc(a)}">${esc(a.slice(0, 6))}…${esc(a.slice(-6))}</p><div class="st"><button class="pill dark big full" data-x="ok" autofocus>Done</button>${store.wallet < units(5) ? '<button class="pill soft big full" data-x="get">Get test money</button>' : ''}${wallet?.name === 'passkey' ? `<button class="pill soft big full" data-x="copy">${backed ? 'See my key again' : 'Keep a copy of my key'}</button>` : ''}${mailOn ? '<button class="pill soft big full" data-x="mail">Reminders and privacy</button>' : ''}<button class="pill soft big full" data-x="out">${wallet?.name === 'passkey' ? 'Leave this device' : 'Disconnect'}</button></div>`);
+  const choice = await ask(`<h2>${shown(store.wallet)}</h2><p>Test USDC in your wallet, ready to save${about(store.wallet) ? `, ${about(store.wallet)}` : ''}.</p><p class="soft" title="${esc(a)}">${esc(a.slice(0, 6))}…${esc(a.slice(-6))}</p><div class="st"><div class="pair"><button class="pill dark big" data-x="in" autofocus>Receive</button><button class="pill dark big" data-x="send">Send</button></div>${store.wallet < units(5) ? '<button class="pill soft big full" data-x="get">Get test money</button>' : ''}${mailOn ? '<button class="pill soft big full" data-x="mail">Reminders and privacy</button>' : ''}<button class="pill soft big full" data-x="out">${wallet?.name === 'passkey' ? 'Leave this device' : 'Disconnect'}</button><button class="pill soft big full" data-x="ok">Done</button></div>`);
   if (choice === 'get') { const r = await run(APPROVE, () => store.getTestMoney()); if (r.ok) { say(`You have ${usd(store.wallet)} to save`); route(); } }
   if (choice === 'mail') await reminders();
-  if (choice === 'copy') await keepCopy();
+  if (choice === 'in') await moneyIn();
+  if (choice === 'send') await moneyOut();
   if (choice === 'out') await goodbye();
 });
 /** With a passkey, leaving only forgets the address here. The key stays with the device's own passkeys. */
@@ -708,6 +710,68 @@ async function addToPot(token: string): Promise<void> {
   say('Your message is there too');
 }
 
+/* Money in and out of the wallet itself */
+async function moneyIn(): Promise<void> {
+  await settled();
+  if (store.sample && !(await join())) return;
+  // Stellar turns USDC away until a wallet is set up for it.
+  if (store.state !== 'ready' && !(await ready())) return;
+  if (store.state !== 'ready') return;
+  const mine = store, until = Date.now() + 15 * 60_000;
+  let had = mine.wallet, looking = false;
+  const watch = setInterval(async () => {
+    if (looking || document.hidden || Date.now() > until || store !== mine) return;
+    looking = true;
+    await mine.refresh().catch(() => {});
+    looking = false;
+    if (store !== mine) return;
+    if (mine.wallet > had) { const came = document.querySelector('#sheet [data-came]'), text = `${usd(mine.wallet - had)} is here`; if (came) came.textContent = text; else say(text, 6000); navigator.vibrate?.(50); bar(); redraw(); }
+    had = mine.wallet;
+  }, 6000);
+  try { await ask(receiveSheet(mine.address!)); } finally { clearInterval(watch); }
+  bar();
+  redraw();
+}
+async function moneyOut(to = ''): Promise<void> {
+  await settled();
+  if (store.sample && !(await join())) return;
+  if (store.state !== 'ready' && !(await ready())) return;
+  if (store.wallet <= 0n) {
+    if ((await ask('<h2>Nothing to send yet</h2><p>Your wallet is empty. Money inside a vault comes back here when the vault opens.</p><div class="st"><button class="pill dark big full" data-x="in">Receive money</button><button class="pill soft big full" data-x="no">Not now</button></div>')) === 'in') await moneyIn();
+    return;
+  }
+  const get = (n: string) => $<HTMLInputElement>(`#sheet [name=${n}]`).value.trim(), s: { to: string; amount: bigint; memo?: Memo } = { to: '', amount: 0n };
+  const x = await ask(sendForm(store.wallet, to), pressed => {
+    if (pressed !== 'next') return null;
+    const amount = parseUsd(get('amount')), memo = get('memo');
+    s.to = addressIn(get('to'));
+    if (!s.to) return 'Paste their whole address. It starts with G and has 56 letters and numbers.';
+    if (s.to === store.address) return 'That’s your own address.';
+    if (!amount) return 'Type an amount like 12.50.';
+    if (amount > store.wallet) return `You have ${usd(store.wallet)} to send.`;
+    const type = /^\d+$/.test(memo) && get('kind') === 'id' ? 'id' : 'text';
+    if (type === 'id' && !goodId(memo)) return 'That number is too long for a memo ID.';
+    if (memoBytes(memo) > 28) return 'That memo is too long. It can have 28 letters.';
+    s.amount = amount;
+    if (memo) s.memo = { type, value: memo }; else delete s.memo;
+    return null;
+  });
+  if (x !== 'next') return;
+  const known = await run('Checking their wallet.', () => store.payee(s.to));
+  $('#toast').classList.remove('on');
+  if (!known.ok) return;
+  if (!known.value.usdc) return say('That wallet isn’t set up for USDC, so it can’t get this. Nothing was sent.', 7000);
+  if (known.value.needsMemo && !s.memo) return say('That address is shared by many people, so it needs a memo. Ask them for it, then try again. Nothing was sent.', 8000);
+  // A passkey shows all of this itself, from the request it is about to sign.
+  if (wallet?.name !== 'passkey' && (await ask(confirmSheet(s.to, s.amount, s.memo))) !== 'yes') return;
+  const r = await run(APPROVE, () => store.pay(s.to, s.amount, s.memo));
+  bar();
+  redraw();
+  if (r.ok) await ask(`<h2>Sent</h2><p>${usd(s.amount)} is with ${esc(s.to.slice(0, 4))}…${esc(s.to.slice(-4))}. You have ${shown(store.wallet)} left in your wallet.</p><div class="st"><button class="pill dark big full" data-x="ok" autofocus>Done</button><a class="pill soft big full" href="${explorer(r.value)}" target="_blank" rel="noopener">See it on Stellar</a></div>`);
+}
+/** A memo that is only a number could be either kind, and the wrong kind can lose the money. */
+$('#sheet').addEventListener('input', e => { const f = e.target as HTMLInputElement, row = document.querySelector<HTMLElement>('#sheet [data-memo-kind]'); if (row && f.name === 'memo') row.hidden = !/^\d+$/.test(f.value.trim()); });
+
 /* Gifts */
 function showGifts(): void { if (view === 'gifts') $('#v-gifts').innerHTML = loaded ? giftsPage(scene(), store.sample ? [{ giftId: 0, link: '', fromName: 'You', text: '', occasion: 'birthday' }] : cards) : failed ? RETRY : WAIT; }
 $('#v-gifts').addEventListener('click', e => { if ((e.target as Element).closest('[data-retry]')) void load(); });
@@ -866,6 +930,8 @@ document.addEventListener('click', async e => {
   else if (act?.startsWith('group-')) await groupAct(act);
   if (act === 'give') await giveGift();
   if (act === 'receive') await receive();
+  if (act === 'money-in') await moneyIn();
+  if (act === 'money-out') await moneyOut();
   if (b.dataset.card) await shareCard(Number(b.dataset.card));
   if (b.dataset.back) await takeGiftBack(Number(b.dataset.back));
   if (act === 'wrap-share') await shareStory();
@@ -948,7 +1014,7 @@ function vault(): void {
   const f = share(v) * 100;
   const head = `<div class="card"><div class="top"><h1>${esc(v.name)}</h1>${eye()}</div>${badge(v.kind, 'lg')}<div class="prog" role="img" aria-label="${Math.floor(f)}% saved"><i style="width:${f}%;--w:${1e4 / Math.max(f, 1)}%"></i></div><p class="soft">${left(v) ? `${shown(left(v))} to go, out of ${shown(v.target)}` : `You reached ${shown(v.target)}`}${about(v.saved) ? `<br>${shown(v.saved)} is ${about(v.saved)}` : ''}</p>${standing(v, day)}</div>`;
   const short = amount > store.wallet;
-  const add = `<div class="card"><h3>Add money</h3><div class="amts" role="group" aria-label="How much to add">${PRESETS.map(a => `<button type="button" data-amt="${a}" aria-pressed="${!typed && units(a) === amount}">$${a}</button>`).join('')}</div><input class="type" id="v-amt" inputmode="decimal" autocomplete="off" aria-label="Or type an amount in dollars" placeholder="Or type an amount" value="${esc(typed)}"><button class="pill dark big full" data-do="add" ${short ? 'disabled' : ''}>${addText()}</button></div>`;
+  const add = `<div class="card"><h3>Add money</h3><div class="amts" role="group" aria-label="How much to add">${PRESETS.map(a => `<button type="button" data-amt="${a}" aria-pressed="${!typed && units(a) === amount}">$${a}</button>`).join('')}</div><input class="type" id="v-amt" inputmode="decimal" autocomplete="off" aria-label="Or type an amount in dollars" placeholder="Or type an amount" value="${esc(typed)}"><button class="pill dark big full" data-do="add" ${short ? 'disabled' : ''}>${addText()}</button>${store.sample ? '' : '<button type="button" class="quiet more" data-act="money-in">Put money in your wallet</button>'}</div>`;
   const early = v.earlyAt && !day ? `<div class="card"><h3>Opens early, ${esc(withTime(v.earlyAt))}</h3><p class="soft">You can still change your mind.</p><button class="pill dark" style="margin-top:14px" data-do="undo">Keep it shut</button></div>` : '';
   side.innerHTML = head + (day ? `<div class="card"><h3>${v.earlyAt && v.openAt > Date.now() ? 'Your wait is over' : 'You made it'}</h3><p class="soft">Press and hold “Hold to open”. All ${shown(v.saved)} goes straight to your wallet.</p></div>` : early + add + planOf(v) + outCard(v) + addedCard(v, pots.find(p => p.vaultId === v.id), added, store.sample || v.id >= SECOND) + friendCard(v) + facts(v)) + log(v)
     + (day || v.earlyAt || !canAsk(v) ? '' : '<button class="pill soft big full" data-do="early" style="background:var(--card)">Ask to open it early</button>')
@@ -1346,8 +1412,9 @@ let view: (typeof VIEWS)[number] | '' = '', asked: number | null = null;
 function route(): void {
   if ($<HTMLDialogElement>('#sheet').open) $<HTMLDialogElement>('#sheet').close();
   const hash = location.hash.slice(1) || 'home', site = hash === 'home' || hash === 'plan';
-  const mailed = /^(friend|stop|confirm|join|add|gift)-([\w-]{32})$/.exec(hash), club = /^group-([0-9a-f-]{36})$/.exec(hash), giveTo = /^give-(G[A-Z2-7]{55})$/.exec(hash);
+  const mailed = /^(friend|stop|confirm|join|add|gift)-([\w-]{32})$/.exec(hash), club = /^group-([0-9a-f-]{36})$/.exec(hash), giveTo = /^give-(G[A-Z2-7]{55})$/.exec(hash), payTo = /^pay-(G[A-Z2-7]{55})$/.exec(hash);
   // Someone's own link for receiving a gift.
+  if (payTo) { history.replaceState(null, '', '#vaults'); route(); void moneyOut(payTo[1]!); return; }
   if (giveTo) { history.replaceState(null, '', '#gifts'); route(); void giveGift(giveTo[1]!); return; }
   // A reminder's link opens the vault with the deposit ready to approve.
   const adding = /^vault-(\d+)-add$/.exec(hash);

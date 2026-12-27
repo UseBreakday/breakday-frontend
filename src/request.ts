@@ -1,7 +1,8 @@
-import { Address, FeeBumpTransaction, scValToNative, TransactionBuilder, type Transaction, type xdr } from '@stellar/stellar-sdk';
+import { Address, FeeBumpTransaction, scValToNative, StrKey, TransactionBuilder, type Transaction, type xdr } from '@stellar/stellar-sdk';
 import { config } from './config';
 import { full } from './dates';
 import { usd } from './money';
+import { spaced } from './pay';
 import { harmless } from './signin';
 import { SECOND, Shown } from './types';
 
@@ -63,6 +64,17 @@ export function understand(envelope: string, me: string, nameOf: (id: number) =>
   if (tx instanceof FeeBumpTransaction || tx.source !== me || BigInt(tx.fee) > MOST_FEE || tx.operations.some(o => o.source && o.source !== me)) return strange();
   if (tx.timeBounds?.maxTime && Number(tx.timeBounds.maxTime) * 1000 < now) throw new Shown('That took a little too long, so nothing was sent. Please try again.');
   const [first, next] = tx.operations;
+  if (tx.operations.length === 1 && first!.type === 'payment') {
+    const { asset, destination, amount } = first!;
+    if (asset.isNative() || asset.code !== 'USDC' || asset.issuer !== config.usdcIssuer || destination === me || destination === config.usdcIssuer || !StrKey.isValidEd25519PublicKey(destination) || !(Number(amount) > 0)) return strange();
+    const { type, value } = tx.memo;
+    if (type !== 'none' && type !== 'text' && type !== 'id') return strange();
+    const [whole = '0', part = ''] = amount.split('.'), money = usd(BigInt(whole) * 10_000_000n + BigInt(part.padEnd(7, '0')));
+    // Less than a cent can't be shown, so it can't be approved either.
+    if (/[1-9]/.test(part.slice(2))) return strange();
+    return { title: `Send ${money}`, button: 'Send it', facts: [['They get', money], ['Goes to', spaced(destination)], ...(type === 'none' ? [] : [[type === 'id' ? 'Memo ID' : 'Memo text', typeof value === 'string' ? value : new TextDecoder().decode(value as Uint8Array)] as [string, string]])], note: 'Check the first and last letters. You can’t take it back.' };
+  }
+  if (tx.memo.type !== 'none') return strange();
   if (tx.operations.length === 1 && first!.type === 'restoreFootprint') return { title: 'Wake up an old vault', button: 'Wake it up', facts: [], note: 'Nobody has touched it for months, so Stellar put it away. This brings it back. No savings move.' };
   if (tx.operations.length === 2 && first!.type === 'changeTrust' && next!.type === 'pathPaymentStrictReceive') {
     const line = first!.line, ours = (a: unknown) => { const x = a as { code?: string; issuer?: string }; return x.code === 'USDC' && x.issuer === config.usdcIssuer; };

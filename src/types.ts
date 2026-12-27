@@ -1,3 +1,4 @@
+import type { Memo, Payee } from './pay';
 export type Kind = 'rent' | 'school' | 'december' | 'laptop' | 'other';
 /** The order is stored in the contract, so only ever add to the end. */
 export const KIND_ORDER: readonly Kind[] = ['rent', 'school', 'december', 'laptop', 'other'];
@@ -75,6 +76,10 @@ export interface Store {
   takeBack(gift: number): Promise<void>;
   /** Whether a wallet is ready to hold USDC. */
   canHold(address: string): Promise<boolean>;
+  /** Looks at a wallet before money goes to it, and refuses an address with a mistake in it. */
+  payee(address: string): Promise<Payee>;
+  /** Sends USDC to any wallet. Answers with Stellar's id for it. */
+  pay(to: string, amount: bigint, memo?: Memo): Promise<string>;
   getTestMoney(): Promise<void>;
 }
 
