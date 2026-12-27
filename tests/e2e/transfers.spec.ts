@@ -72,3 +72,22 @@ test('an expired or changed wallet quote cannot execute',async({page})=>{
   await page.getByText('Confirm withdrawal',{exact:true}).click();
   await expect(page.locator('#toast')).toContainText('balance or lock changed');
 });
+
+test('currency selection and primary actions follow the site theme', async ({ page }, info) => {
+  const dialog = page.locator('#sheet');
+  await page.locator('#v-vaults [data-act=fx-deposit]').click();
+  await dialog.locator('#fx-amount').fill('10');
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    const ink = colorScheme === 'light' ? 'rgb(0, 0, 0)' : 'rgb(255, 255, 255)';
+    const bg = colorScheme === 'light' ? 'rgb(242, 242, 247)' : 'rgb(0, 0, 0)';
+    for (const selector of ['.fx-codes [aria-pressed=true]', '.pill.dark']) {
+      await expect(dialog.locator(selector)).toHaveCSS('background-color', ink);
+      await expect(dialog.locator(selector)).toHaveCSS('color', bg);
+    }
+    await dialog.getByText('Review deposit').click();
+    await expect(dialog.getByText('Confirm deposit')).toHaveCSS('background-color', ink);
+    await page.screenshot({ animations: 'disabled', path: info.outputPath(colorScheme + '.png') });
+    await dialog.getByText('Edit', { exact: true }).click();
+  }
+});

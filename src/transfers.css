@@ -9,7 +9,7 @@
 .fx .type{height:46px;width:100%}
 .fx-codes{display:flex;gap:5px;background:var(--field);padding:4px;border-radius:16px}
 .fx-codes button{flex:1;border-radius:13px;font-size:15px;font-weight:650;min-height:40px}
-.fx-codes [aria-pressed=true],.fx .pill.dark{color:white;background:#043df5}
+.fx-codes [aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .fx-input{position:relative}
 .fx .fx-input input{padding-right:64px;font-size:20px;font-weight:600}
 .fx-input button{position:absolute;right:0;top:0;padding:0 15px;height:100%;font-weight:650;color:var(--ink)}
