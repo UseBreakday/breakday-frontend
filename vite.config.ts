@@ -9,7 +9,7 @@ const worker = (): Plugin => ({
   generateBundle(_, bundle) {
     // One alphabet of the font is enough offline. The others load when they are needed.
     const names = Object.keys(bundle).filter(n => /\.(js|css)$/.test(n) || /inter-latin-wght-normal.*woff2$/.test(n)).toSorted();
-    const files = ['/', ...names.map(n => `/${n}`), '/icon.svg', '/manifest.webmanifest', '/icons/192.png', '/icons/badge.png'];
+    const files = ['/', ...names.map(n => `/${n}`), '/icon.svg?v=2', '/manifest.webmanifest', '/icons/192.png?v=2', '/icons/badge.png?v=2', '/icons/512.png?v=2', '/icons/apple.png?v=2', '/icons/maskable.png?v=2'];
     const code = readFileSync('sw/sw.js', 'utf8'), hash = createHash('sha256').update(code).update(readFileSync('index.html')).update(files.join());
     this.emitFile({ type: 'asset', fileName: 'sw.js', source: code.replace("'__FILES__'", files.map(f => JSON.stringify(f)).join(',')).replace('__VERSION__', hash.digest('hex').slice(0, 12)) });
   },

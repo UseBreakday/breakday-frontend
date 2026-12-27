@@ -35,7 +35,7 @@ const place = to => (typeof to === 'string' && /^#[a-z0-9-]{1,60}$/.test(to) ? t
 self.addEventListener('push', e => {
   let n = {};
   try { n = e.data.json(); } catch { /* it still has to show something */ }
-  e.waitUntil(self.registration.showNotification(String(n.title || 'Breakday'), { body: String(n.body || 'Something new is waiting for you.'), tag: String(n.tag || 'breakday'), icon: '/icons/192.png', badge: '/icons/badge.png', data: place(n.to) }));
+  e.waitUntil(self.registration.showNotification(String(n.title || 'Breakday'), { body: String(n.body || 'Something new is waiting for you.'), tag: String(n.tag || 'breakday'), icon: '/icons/192.png?v=2', badge: '/icons/badge.png?v=2', data: place(n.to) }));
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close();
