@@ -21,6 +21,7 @@ The web app for Breakday. Put USDC in a vault, choose a day, and it stays shut u
 - Get reminded when a saving plan is due, and approve each deposit yourself
 - Put away money you didn't spend, and earn badges
 - Join with your face, fingerprint or screen lock, with no wallet app. Your device keeps the key, and only you can use it
+- Receive USDC with a QR code or a link, and send it to any Stellar wallet that can hold it
 - Or connect [Varial](https://varialwallet.com) (once called Freighter) or [Albedo](https://albedo.link)
 - Get free test money in one step
 - Start a vault by turning the ring to pick a day
@@ -64,6 +65,7 @@ It connects to Testnet without any setup. To change where it connects, copy `.en
 | `src/wallet.ts` | Connecting a wallet and asking it to sign |
 | `src/passkey.ts`, `src/support.ts` | Joining with a passkey, and which devices can |
 | `src/request.ts` | Says what a request does before a passkey signs it, and refuses everything that isn't ours |
+| `src/pay.ts` | Receiving and sending: the screens, addresses and memos |
 | `src/api.ts`, `src/signin.ts` | Friends, reminders and history, and checking a sign-in before the wallet sees it |
 | `src/sample.ts` | The sample vaults |
 | `src/money.ts`, `src/dates.ts` | Exact amounts, and calendar days |
