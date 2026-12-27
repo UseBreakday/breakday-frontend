@@ -33,6 +33,7 @@ Each transfer uses one rate through confirmation. USD uses 1:1. If the app canno
 - Or connect [Varial](https://varialwallet.com) (once called Freighter) or [Albedo](https://albedo.link)
 - Get free test money in one step
 - Start a vault by turning the ring to pick a day
+- Try deposits and withdrawals shown in naira, cedi or dollars. The bank and Mobile Money steps are [simulated](#testnet-deposits-and-withdrawals)
 - Add money, ask to open early, change your mind, and open it on the day
 
 With the [backend](https://github.com/UseBreakday/breakday-backend) connected, you can also:
@@ -43,7 +44,8 @@ With the [backend](https://github.com/UseBreakday/breakday-backend) connected, y
 - Save with a group. Everyone keeps their own vault, and a group never holds money
 - Put it on your phone like an app, look at your vaults without internet, and get notifications that never show amounts
 - Look back on your year in a few cards, and share one with the amounts hidden
-- Get an email before a vault opens, and a receipt each time you save if you ask for one
+- Get a welcome email after confirming your address, an email before a vault opens, and a receipt each time you save if you ask for one
+- Join the [Founding 100](#founding-100), follow your progress and send feedback
 - See everything that happened to a vault
 - Erase all of it
 
@@ -81,6 +83,8 @@ Joining with a passkey works on `localhost` and on `usedaybreak.org` only, becau
 | `src/together.ts`, `src/wrapped.ts` | Friends' links and groups, and the year in cards |
 | `src/device.ts`, `src/offline.ts`, `sw/sw.js` | Installing, updates and notifications, and vaults without internet |
 | `src/sample.ts` | The sample vaults |
+| `src/transfers.ts`, `src/exchange.ts` | Simulated deposits and withdrawals, and their exact conversions |
+| `src/founding.ts` | The Founding 100 page, invitations and feedback |
 | `src/money.ts`, `src/dates.ts` | Exact amounts, and calendar days |
 
 There is no framework. The Stellar code loads only when a wallet is involved, so the first page stays quick.
@@ -119,6 +123,8 @@ The first time, run `npx playwright install chromium`.
 ## Put it online
 
 It's a static site. `npm run build` writes it to `dist/`. `vercel.json` holds the security headers. If you change a network address, add the new one to `connect-src` there too.
+
+When a new version is published, the home page takes it the next time the tab is out of sight. Other pages show a Refresh button, so nothing changes while someone is using them.
 
 ## The other parts
 
