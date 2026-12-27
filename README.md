@@ -11,6 +11,14 @@ The web app for Breakday. Put USDC in a vault, choose a day, and it stays shut u
 
 > **Testnet only.** It uses test money. The [contract](https://github.com/UseBreakday/breakday-contract) behind it has not been audited.
 
+## Testnet deposits and withdrawals
+
+Choose **Deposit** or **Withdraw** on Vaults or inside a vault. Select NGN, USD or GHS and review the test USDC amount before confirming. New vaults also accept a first deposit in these currencies, rounded to the nearest USDC cent.
+
+Bank, dollar account and Mobile Money options simulate the payment experience. They collect no account details and send no fiat. The sample wallet runs locally. With a connected Stellar Testnet wallet, only test USDC moves between the wallet and the vault. Existing locks and emergency limits still apply.
+
+Each transfer uses one rate through confirmation. USD uses 1:1. If the app cannot get a usable NGN or GHS estimate less than 14 days old, it labels the example rates of 1,500 NGN or 15 GHS per test USDC.
+
 ## What you can do
 
 - Look around with sample vaults, or plan your own, with no wallet needed

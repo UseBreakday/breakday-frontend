@@ -49,3 +49,22 @@ test('a wallet that changes the request is refused', { timeout: 60_000 }, async 
   await store.refresh();
   await expect(store.getTestMoney()).rejects.toThrow(/changed the request/);
 });
+
+test('Testnet vault settles simulated NGN, GHS and USD in test USDC', { timeout: 210_000 }, async () => {
+  const { converted, readMinor, snapshot } = await import('../src/exchange');
+  const key = Keypair.random();
+  const store = new ChainStore({
+    address: key.publicKey(),
+    async sign(xdr) { const tx = TransactionBuilder.fromXDR(xdr, config.passphrase); tx.sign(key); return tx.toXDR(); },
+  });
+  await store.refresh();
+  await store.getTestMoney();
+  const id = await store.create({ kind: 'rent', name: 'Currency test', target: units(20), openAt: Date.now()+86400000,
+    first: converted(readMinor('5')!,snapshot('USD')), rule:'flexible', percent:0 });
+  await store.deposit(id, converted(readMinor('15000')!,snapshot('NGN')));
+  expect(store.vaults[0]?.saved).toBe(units(15));
+  await store.take(id, converted(readMinor('30')!,snapshot('GHS')));
+  expect(store.vaults[0]?.saved).toBe(units(13));
+  expect(await store.open(id)).toBe(units(13));
+  expect(store.wallet).toBe(units(50));
+});
