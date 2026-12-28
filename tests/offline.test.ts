@@ -24,3 +24,9 @@ test('an old copy can only be looked at', async () => {
   const s = new SeenStore(seen('GA')!);
   for (const act of [s.create, s.deposit, s.open, s.take, s.give, s.accept, s.contribute, s.askEarly]) await expect(act.call(s)).rejects.toThrow(/can’t change anything/);
 });
+test('an unavailable wallet does not erase cached vaults or become zero', () => {
+  keep({...store, state:'unavailable', wallet:null});
+  const cached = new SeenStore(seen('GA')!);
+  expect(cached.wallet).toBeNull();
+  expect(cached.vaults[0]?.saved).toBe(5n);
+});

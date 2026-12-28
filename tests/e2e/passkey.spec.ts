@@ -16,6 +16,7 @@ test.beforeEach(async ({ page }) => {
   await page.route(/^https:\/\/horizon-testnet/, r => r.fulfill({ status: 404, json: {} }));
   await page.route(/^https:\/\/soroban-testnet/, async r => {
     const { id, method, params } = r.request().postDataJSON() as { id: number; method: string; params: { transaction?: string } };
+    if (method === 'getLedgerEntries') return r.fulfill({ json: { jsonrpc: '2.0', id, result: { latestLedger: 9, entries: [] } } });
     if (method !== 'simulateTransaction') return r.fulfill({ json: { jsonrpc: '2.0', id, error: { code: 1, message: 'no' } } });
     const tx = TransactionBuilder.fromXDR(params.transaction!, NET), list = JSON.stringify(tx.toXDR()).length > 0 && Buffer.from(params.transaction!, 'base64').includes('list');
     await r.fulfill({ json: { jsonrpc: '2.0', id, result: { latestLedger: 9, minResourceFee: '1', transactionData: '', results: [{ auth: [], xdr: (list ? nativeToScVal([]) : nativeToScVal(0, { type: 'u32' })).toXDR('base64') }] } } });

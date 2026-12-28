@@ -51,7 +51,7 @@ export function dashboard(s: Scene, filter: Filter, sort: Sort, card: (v: Vault,
   const strip = `<div class="strip balances">
     <div><span>Still locked</span><b>${balance(locked-accessible)}</b></div>
     <div><span>Available now</span><b>${balance(accessible)}</b></div>
-    <div class="purse"><span>In wallet</span><b>${balance(store.wallet)}</b></div>
+    <div class="purse"><span>In wallet</span><b>${store.wallet === null ? 'Unavailable' : balance(store.wallet)}</b></div>
   </div>`;
   const list = pick(store.vaults, filter, sort, prefs.archived, s.ready), going = open.filter(v => !s.ready(v) && !v.earlyAt);
   const track = going.map(v => { const f = finish(v), by = f && f.getTime() <= v.openAt; return `<div>${badge(v.kind, 'sm')}<b>${esc(v.name)}</b>${standing(v, false)}<span>${left(v) ? `${prefs.hideBalance ? HIDDEN : usd(perWeek(left(v), daysUntil(v.openAt)))} a week${f ? `<small>${by ? 'At your pace, done by' : 'At your pace, done in'} ${by ? short(f) : f.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</small>` : ''}` : 'Nothing more needed'}</span></div>`; }).join('');
@@ -185,7 +185,7 @@ export function notices(s: Scene, letters: Letter[], now = Date.now()): Notice[]
   for (const p of s.plans) {
     const v = find(p.vaultId), next = nextTurn(p, s.moments ?? [], now);
     if (!v || v.closed || s.ready(v) || p.paused || next.at > today(new Date(now))) continue;
-    add(v, next.at.getTime(), `Your plan says ${shown(next.amount)} for “${v.name}”.${s.store.wallet < next.amount ? ' Your wallet doesn’t have enough for it yet.' : ''}`);
+    add(v, next.at.getTime(), `Your plan says ${shown(next.amount)} for “${v.name}”.${s.store.wallet !== null && s.store.wallet < next.amount ? ' Your wallet doesn’t have enough for it yet.' : ''}`);
   }
   for (const l of letters) add(find(l.vaultId), l.at, `${l.from} wrote: “${l.text}”`);
   return list.toSorted((a, b) => b.at - a.at).slice(0, 60);

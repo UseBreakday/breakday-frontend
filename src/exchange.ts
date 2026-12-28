@@ -38,9 +38,9 @@ export function decimal(n: bigint, places = 2): string {
 }
 export const usdc = (sum: bigint) => decimal(sum, 7) + ' USDC';
 
-export function access(v: Vault, direction: Direction, wallet: bigint, ready: boolean) {
+export function access(v: Vault, direction: Direction, wallet: bigint | null, ready: boolean) {
   if (v.closed) return { kind: 'closed', max: 0n } as const;
-  if (direction === 'deposit') return { kind: 'deposit', max: ready || v.earlyAt !== null ? 0n : wallet } as const;
+  if (direction === 'deposit') return { kind: 'deposit', max: wallet === null || ready || v.earlyAt !== null ? 0n : wallet } as const;
   if (ready) return { kind: 'open', max: v.saved } as const;
   return { kind: 'take', max: takeable(v) } as const;
 }

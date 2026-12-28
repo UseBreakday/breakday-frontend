@@ -13,10 +13,10 @@ const add = (list: Skip[]) => list.reduce((a, s) => a + s.amount, 0n);
 const isToday = (d: Date) => d.getTime() === today().getTime();
 
 /* On a vault's page */
-export function planCard(v: Vault, p: Plan | undefined, moments: Moment[], wallet: bigint, canPlan: boolean): string {
+export function planCard(v: Vault, p: Plan | undefined, moments: Moment[], wallet: bigint | null, canPlan: boolean): string {
   if (v.closed) return '';
   if (!p) return `<div class="card"><h3>Save a little at a time</h3><p class="soft">Set a plan and we’ll remind you. Nothing moves until you approve it in your wallet.</p><button class="pill soft" data-do="plan">${canPlan ? 'Set a plan' : 'Sign in to set a plan'}</button></div>`;
-  const next = nextTurn(p, moments), past = turns(p, moments).slice(-7), late = p.paused ? null : catchUp(p, moments), short$ = wallet < next.amount;
+  const next = nextTurn(p, moments), past = turns(p, moments).slice(-7), late = p.paused ? null : catchUp(p, moments), short$ = wallet !== null && wallet < next.amount;
   const dots = past.length ? `<div class="turns" role="img" aria-label="${past.filter(t => t.state === 'done').length} of the last ${past.length} done">${past.map(t => `<i class="${t.state}" title="${full(t.at)}"></i>`).join('')}</div>` : '';
   return `<div class="card"><h3>${shown(p.amount)} ${everyText(p)}${p.step ? `, growing by ${shown(p.step)}` : ''}</h3><p class="soft">${p.paused ? 'Paused. We won’t remind you.' : `${isToday(next.at) ? 'Today' : `Next on ${full(next.at)}`}: ${shown(next.amount)}. You approve it each time.`}</p>${dots}
     ${late ? `<p class="soft gap">${shown(late.extra)} extra for the next ${late.times} times gets you back to your plan. Only if it’s comfortable.</p>` : ''}${!p.paused && short$ ? `<p class="soft gap">Your wallet has ${shown(wallet)}, which is less than the next ${shown(next.amount)}.</p>` : ''}

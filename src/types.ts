@@ -49,13 +49,14 @@ export interface Gift { id: number; recipient: string; name: string; kind: Kind;
 export interface NewGift { recipient: string; name: string; kind: Kind; amount: bigint; openAt: number; rule: 'wait' | 'strict' }
 
 /** What the wallet still needs before it can save. */
-export type WalletState = 'ready' | 'needs-account' | 'needs-usdc';
+export type WalletState = 'unavailable' | 'ready' | 'needs-account' | 'needs-usdc';
 
 /** The same screens run on the real contract and on sample data. */
 export interface Store {
   readonly sample: boolean;
   readonly address: string | null;
-  wallet: bigint;
+  wallet: bigint | null;
+  refreshBalance?(): Promise<void>;
   state: WalletState;
   vaults: Vault[];
   refresh(): Promise<void>;
