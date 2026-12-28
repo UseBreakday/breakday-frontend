@@ -48,11 +48,14 @@ test('money not spent goes into a vault and is counted', async ({ page }) => {
   await start(page);
   await page.goto('/#vaults');
   const v = page.locator('#v-vaults'), sheet = page.locator('#sheet');
-  await v.getByRole('button', { name: 'I didn’t spend it' }).click();
+  await v.getByText('Explore',{exact:true}).click();
+  await page.locator('#v-explore [data-act=skip]').click();
   await sheet.getByLabel('What did you skip?').selectOption({ label: 'Transport' });
   await sheet.getByLabel('How much, in dollars?').fill('8.50');
   await sheet.getByRole('button', { name: 'Add it' }).click();
-  await expect(v.locator('.unspent')).toContainText('$138.50');
+  await page.goto('/#explore');
+  await expect(page.locator('#v-explore .unspent')).toContainText('$138.50');
+  await page.goto('/#vaults');
   await expect(v.locator('h1')).toHaveText('$1,518.50');
   await page.goto('/#insights');
   await expect(page.locator('#v-insights')).toContainText('Transport$8.50');
@@ -90,7 +93,8 @@ test('the coach works it out and hands it over', async ({ page }) => {
 test('an idea becomes a vault with its plan, and earns a badge once', async ({ page }) => {
   await start(page);
   await page.goto('/#vaults');
-  await page.getByRole('link', { name: /Need an idea/ }).click();
+  await page.getByRole('link', { name: 'Explore' }).click();
+  await page.locator('#v-explore a[href="#ideas"]').click();
   await expect(page.locator('.ideas article')).toHaveCount(12);
   await noSideScroll(page);
   await page.locator('article', { hasText: '30-day challenge' }).getByRole('button', { name: 'Start this' }).click();
@@ -99,7 +103,7 @@ test('an idea becomes a vault with its plan, and earns a badge once', async ({ p
   await expect(page.locator('.check')).toContainText('$1 every day, growing by $1');
   const hold = page.locator('#shut-it');
   await hold.scrollIntoViewIfNeeded();
-  await hold.dispatchEvent('pointerdown', { pointerType: 'mouse', button: 0 });
+  await hold.dispatchEvent('pointerdown', { pointerType: 'mouse', isPrimary: true, button: 0 });
   await expect(page.locator('#vault-side h1')).toHaveText('30 days');
   await expect(page.locator('#vault-side')).toContainText('$1 every day, growing by $1');
   await expect(page.locator('#vault-side')).toContainText('$2');
@@ -124,7 +128,7 @@ test('after a vault opens, the next one is offered with the same settings and no
   await page.goto('/#vault-1');
   const hold = page.locator('#open-it');
   await hold.scrollIntoViewIfNeeded();
-  await hold.dispatchEvent('pointerdown', { pointerType: 'mouse', button: 0 });
+  await hold.dispatchEvent('pointerdown', { pointerType: 'mouse', isPrimary: true, button: 0 });
   await expect(page.locator('#vault-low')).toContainText('$700 is yours.');
   const sheet = page.locator('#sheet');
   await expect(sheet).toContainText('Made it', { timeout: 6000 });

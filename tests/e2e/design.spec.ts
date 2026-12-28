@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
 /** The faults a design review found once, so they can't quietly come back. */
 test.beforeEach(async ({ page }) => { await page.addInitScript(() => localStorage.setItem('breakday-settings', JSON.stringify({ toured: true, displayName: 'Ada', badges: ['first', 'vault-1'] }))); await page.route('**/api/v1/**', r => r.fulfill({ status: 404, json: { error: { code: 'x', message: 'x' } } })); });
-const PAGES = ['vaults', 'insights', 'notices', 'profile', 'coach', 'ideas', 'groups', 'gifts', 'vault-0', 'vault-1', 'new'];
+const PAGES = ['vaults', 'insights', 'notices', 'profile', 'coach', 'ideas', 'friends', 'explore', 'groups', 'gifts', 'vault-0', 'vault-1', 'new'];
 const go = async (page: Page, hash: string) => { await page.goto(`/#${hash}`); await page.waitForTimeout(250); };
 /** Everything someone can press, and whether a finger can hit it. Links inside a sentence are allowed to be text-sized. */
 const small = (page: Page) => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('a,button,input,select')].filter(e => {

@@ -173,7 +173,7 @@ body:has(.stale:not(:empty)) .view.app,body:has(.stale:not(:empty)) #v-vault{pad
 /* Back: every page inside a section says where it came from */
 .back{position:absolute;z-index:5;top:max(80px,calc(env(safe-area-inset-top) + 72px));left:max(20px,calc((100vw - 1160px)/2));min-height:44px;padding-right:12px;display:inline-flex;align-items:center;gap:7px;font-weight:600;font-size:17px;color:light-dark(#0057c2,#6ea8ff)}.back svg{width:10px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 [data-view=vault] .back{color:#fff;left:36px}
-.app{width:min(1160px,calc(100% - 40px - env(safe-area-inset-left) - env(safe-area-inset-right)));padding-top:max(108px,calc(env(safe-area-inset-top) + 96px))}#v-coach,#v-ideas,#v-groups,#v-group,#v-gifts{padding-top:max(132px,calc(env(safe-area-inset-top) + 124px))}
+.app{width:min(1160px,calc(100% - 40px - env(safe-area-inset-left) - env(safe-area-inset-right)));padding-top:max(108px,calc(env(safe-area-inset-top) + 96px))}#v-explore,#v-notices,#v-coach,#v-ideas,#v-groups,#v-group,#v-gifts{padding-top:max(132px,calc(env(safe-area-inset-top) + 124px))}
 
 /* Words inside the light are sized by the light */
 .mid.fit{width:calc(var(--r)*1.72)}.solo .mid.fit b:not(.s),.mid.fit b:not(.s){font-size:clamp(28px,calc(var(--r)*.5),88px)}.mid.fit b.s{font-size:clamp(22px,calc(var(--r)*.34),54px)}.fit .face{font-size:calc(var(--r)*.34);margin-bottom:10px}
@@ -193,7 +193,7 @@ footer a{display:inline-flex;align-items:center;min-height:44px;font-weight:600}
 
 @media(max-width:900px){.duo .stage{height:clamp(410px,58svh,580px)}.back,[data-view=vault] .back{left:20px}.chips{-webkit-mask:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask:linear-gradient(90deg,#000 calc(100% - 28px),transparent);padding-right:28px}}
 @media(max-width:600px){
-.app{width:calc(100% - 32px);padding-top:max(92px,calc(env(safe-area-inset-top) + 84px))}#v-coach,#v-ideas,#v-groups,#v-group,#v-gifts{padding-top:max(122px,calc(env(safe-area-inset-top) + 114px))}.back,[data-view=vault] .back{left:18px;top:max(76px,calc(env(safe-area-inset-top) + 68px))}
+.app{width:calc(100% - 32px);padding-top:max(92px,calc(env(safe-area-inset-top) + 84px))}#v-explore,#v-notices,#v-coach,#v-ideas,#v-groups,#v-group,#v-gifts{padding-top:max(122px,calc(env(safe-area-inset-top) + 114px))}.back,[data-view=vault] .back{left:18px;top:max(76px,calc(env(safe-area-inset-top) + 68px))}
 .card{padding:20px}.list{padding:4px 20px}.nudge a{padding-left:20px}.nudge a+a::before{left:20px}.nudge a::after{right:20px}
 .chips{margin:-3px -16px;padding:3px 28px 3px 16px}
 /* A vault is a row you can take in at a glance, with its light on the right */
@@ -324,3 +324,105 @@ dialog .facts{margin:14px 0 6px;text-align:left}dialog .facts dd{overflow-wrap:a
   @keyframes deposit-line{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
 }
 .heat,.key{--mark:light-dark(#1262ee,#529bff)}
+
+/* App navigation and balances */
+.film{height:510vh}
+.hero h1{font-size:clamp(35px,min(6vw,10svh),92px)}
+.hero .fd-label{display:inline-flex;align-items:center;min-height:44px}
+#nav-friends,.tabs [data-tab=friends]{position:relative}
+[data-tab=friends] i{position:absolute;right:-5px;top:0;padding:2px 5px;border-radius:14px;background:#d51d42;color:white;font:600 11px/1.25 system-ui}
+.tabs [data-tab=friends] i{right:10%}
+#nav-wallet{max-width:clamp(85px,32vw,210px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#v-vaults .hi{display:flex;align-items:center;gap:14px}
+.hi .txt{margin-left:auto;display:grid;align-content:center;min-height:44px}
+.summary-panel{background:var(--card);padding:20px;border-radius:24px;margin-top:12px;overflow-wrap:anywhere}
+.summary-panel>p,.summary-panel small,.sample-note{font-size:14px;line-height:1.45;color:var(--soft)}
+.summary-panel h1{font-size:clamp(32px,7vw,48px);margin:3px 0 5px}
+.summary-panel .balances{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:0;margin:16px 0 10px;border-radius:0;gap:10px}
+.summary-panel .balances>div{display:flex;flex-direction:column;align-items:start;border:0;margin:0;padding:0;gap:4px}
+.summary-panel .balances span{font-size:13px;line-height:1.25;white-space:normal}
+.summary-panel .balances b{font-size:clamp(16px,3.6vw,23px);overflow-wrap:anywhere;white-space:normal}
+.money-actions,.segments{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:15px}
+.money-actions .pill{padding:0 5px;font-size:14px;font-weight:600;min-height:46px}
+.money-actions .pill.dark{background:#1256e8;color:white}
+.unlock-link{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;padding:10px 4px;font-size:15px;overflow-wrap:anywhere}
+.unlock-link b{flex:none;color:light-dark(#1055cf,#86b6ff)}
+.sample-note{display:block;margin-left:4px}
+.vault-title{margin:16px 0 4px}
+.vault-title h2{font-size:22px}
+.vault-title a{display:flex;align-items:center;min-height:44px}
+#v-vaults .tools{margin-top:0}
+#v-vaults .grid{margin-top:10px}
+#v-vaults .chart{margin-top:20px}
+#v-vaults .plot{min-height:160px}
+#v-vaults .plot svg{height:160px}
+.periods button,.segments button,.fx-codes button,.chat-box button,.chat-box label,.chat-box summary,.check button,.unit button{min-height:44px;min-width:44px}
+.segments{border-radius:17px;background:var(--field);padding:4px;margin:18px 0}
+.segments button{font-size:14px;font-weight:600;border-radius:13px}
+.segments [aria-pressed=true]{background:var(--card);box-shadow:0 2px 6px #0001}
+.insight-part{display:grid;gap:16px;margin:16px 0}
+.insight-part>*{margin:0}
+.insight-part .txt{display:inline-flex;align-items:center;min-height:44px}
+.social{display:grid;gap:14px;margin-top:16px}
+.social h3{margin:0}
+.social .unlock-link{border-top:1px solid var(--line)}
+.discover{margin:20px 0}
+#v-explore .unspent{margin-top:12px}
+
+.vault-actions .fx-launch{margin:8px 0;padding:0}
+.vault-actions .fx-launch>div:first-child{display:none}
+.vault-actions .fx-launch .pair{max-width:none}
+.vault-actions h3{margin-bottom:6px}
+.vault-actions .soft{font-size:15px}
+.vault-actions .pill{margin:0}
+.vault-actions [data-do=early]{border:1px solid var(--line);margin:6px 0}
+#new-low .steps{font-size:14px;line-height:1.35;color:#c5c5cb;justify-content:center}
+#new-low .check div{padding:0;min-height:44px;align-items:center}
+.check button{text-align:left;color:white;font-size:15px}
+.check button span{color:#9dc1ff}
+.date-label{display:grid;gap:6px;font-size:15px}
+.profile-menu [data-profile-face] canvas{border-radius:50%;width:68px;height:68px}
+.profile-menu .danger{border-top:1px solid var(--line);padding-top:14px}
+.danger .pill{color:light-dark(#aa1932,#ff8fa4)}
+.profile-menu .fine{margin:24px 0 14px;line-height:1.55}
+.profile-menu .set .txt,.profile-menu .fine a{display:inline-flex;align-items:center;min-height:44px}
+#v-notices h2{font-size:18px;margin-top:24px}
+#v-notices .inbox{margin-top:10px}
+@media(max-width:850px){
+  .in-app #nav-vaults{display:none!important}
+  .bar nav{gap:10px}
+  .in-app .bar{gap:6px}
+}
+@media(max-width:600px){
+  #nav-friends{display:none!important}
+  .in-app #nav-bell:not([hidden]){display:flex!important;margin:0}
+  .in-app .bar nav{gap:3px}
+  .in-app .bar .pill{padding:0 12px;font-size:15px}
+  .in-app .bar .chip{font-size:11px;padding:3px 6px}
+  .hero h1{font-size:clamp(31px,8.8vw,48px)}
+  .act.hero .row{gap:8px;flex-wrap:nowrap}
+  .act.hero .row .pill{font-size:15px;padding:0 14px}
+  #v-vault .stage{height:clamp(310px,42svh,410px)}
+  #v-vault .cards{padding-top:12px}
+  .summary-panel{padding:16px}
+  .summary-panel .balances{gap:5px}
+  .summary-panel .balances span{font-size:12px}
+  #v-vaults .sort{margin:0}
+}
+@media(max-width:370px){
+  .summary-panel .balances{display:flex;flex-direction:column}
+  .summary-panel .balances>div{flex-direction:row;justify-content:space-between;align-items:center}
+  .money-actions .pill,.segments button{font-size:13px;padding:0 2px}
+  .in-app .logo{font-size:0;gap:0}
+  .in-app .logo img{width:30px}
+  .in-app .bar nav{gap:6px}
+  .in-app #nav-wallet{max-width:130px}
+}
+@media(prefers-reduced-motion:reduce){.view *,dialog *{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+.bar .logo{min-width:44px;min-height:44px}
+#nav-me canvas{width:32px;height:32px;border-radius:50%}
+.chat-box .filter-friends{padding:12px 16px;background:var(--field);border-radius:16px;min-height:44px}
+.chat-person button small{display:block;padding:3px 0!important;color:var(--soft);text-overflow:ellipsis;overflow:hidden;white-space:nowrap;font-weight:400}
+#v-notices summary{cursor:pointer;padding:16px}
+#v-notices details a{display:flex;gap:12px;padding:12px}
+.check button:after{content:" ✎";color:#a8c5ff}

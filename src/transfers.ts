@@ -8,8 +8,8 @@ import { access, codes, converted, decimal, equivalent, methods, readMinor, snap
 import './transfers.css';
 
 export const transferButtons = (canDeposit = true) => `<div class="fx-launch">
-  <div><b>Testnet transfers</b><span>NGN · USD · GHS</span></div>
-  <div class="pair"><button class="pill soft" data-act="fx-deposit" ${canDeposit ? '' : 'disabled'}>Deposit</button><button class="pill soft" data-act="fx-withdraw">Withdraw</button></div>
+  <div><b>Test money</b><span>NGN · USD · GHS</span></div>
+  <div class="pair"><button class="pill soft" data-act="fx-deposit" ${canDeposit ? '' : 'disabled'}>Add money</button><button class="pill soft" data-act="fx-withdraw">Withdraw</button></div>
 </div>`;
 
 const note = 'Simulation only. No bank or Mobile Money transfer. Only test USDC moves between your wallet and vault.';
@@ -67,7 +67,7 @@ export async function drawer(store: Store, direction: Direction, ready: (v: Vaul
         amount = full || maximum ? max : minor ? converted(minor, quote) : 0n;
         const invalid = amount <= 0n || amount > max;
         review.disabled = invalid;
-        $('#fx-value').textContent = invalid ? (amount > max ? 'Above the available balance' : 'Enter a positive amount with up to 2 decimals') : usdc(amount);
+        $('#fx-value').textContent = !field.value.trim() ? '' : invalid ? (amount > max ? 'Above the available balance' : 'Enter a positive amount with up to 2 decimals') : usdc(amount);
       };
       field.oninput = () => { maximum = false; text = field.value; update(); };
       if (!full) $('#fx-max').onclick = () => { maximum = true; field.value = decimal(equivalent(max, quote)); update(); };

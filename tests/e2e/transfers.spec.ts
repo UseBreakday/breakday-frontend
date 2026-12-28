@@ -8,7 +8,9 @@ test.beforeEach(async ({page}) => {
 });
 test('naira deposit, edit, review and apply only once', async ({page},info) => {
   const dialog=page.locator('#sheet');
-  await page.locator('#v-vaults [data-act=fx-deposit]').click();
+  await page.locator('#v-vaults [data-act=add-menu]').click();
+  await page.locator('#sheet [data-x=deposit]').click();
+  await expect(dialog.locator('#fx-value')).toBeEmpty();
   await dialog.getByText('NGN',{exact:true}).click();
   await dialog.locator('#fx-amount').fill('900000');
   await expect(dialog.locator('[data-x=review]')).toBeDisabled();
@@ -76,7 +78,9 @@ test('an expired or changed wallet quote cannot execute',async({page})=>{
 
 test('currency selection and primary actions follow the site theme', async ({ page }, info) => {
   const dialog = page.locator('#sheet');
-  await page.locator('#v-vaults [data-act=fx-deposit]').click();
+  await page.locator('#v-vaults [data-act=add-menu]').click();
+  await page.locator('#sheet [data-x=deposit]').click();
+  await expect(dialog.locator('#fx-value')).toBeEmpty();
   await dialog.locator('#fx-amount').fill('10');
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme });

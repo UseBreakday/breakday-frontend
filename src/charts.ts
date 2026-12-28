@@ -35,7 +35,7 @@ function follow(box: HTMLElement, xs: number[], tell: (i: number) => string): vo
   box.onfocus = () => show(at);
   box.onkeydown = e => { if(e.key==='Escape') hide(); if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); show(at + (e.key === 'ArrowLeft' ? -1 : 1)); } };
 }
-const frame = (w: number, top: number, hidden: boolean, inner: string, label: string) => `<svg width="${w}" height="${H}" role="img" aria-label="${esc(label)}">${[0, 0.5, 1].map(f => { const y = H - PAD - f * (H - PAD - 14); return `<line x1="0" x2="${w}" y1="${y}" y2="${y}" class="rule"/>${f && !hidden ? `<text x="0" y="${y - 5}">${axis(top * f)}</text>` : ''}`; }).join('')}${inner}<g class="mark" style="opacity:0"><line y1="8" y2="${H - PAD}"/></g></svg><div class="tip" role="status" hidden></div>`;
+const frame = (w: number, top: number, hidden: boolean, inner: string, label: string) => `<svg viewBox="0 0 ${w} ${H}" preserveAspectRatio="none" width="${w}" height="${H}" role="img" aria-label="${esc(label)}">${[0, 0.5, 1].map(f => { const y = H - PAD - f * (H - PAD - 14); return `<line x1="0" x2="${w}" y1="${y}" y2="${y}" class="rule"/>${f && !hidden ? `<text x="0" y="${y - 5}">${axis(top * f)}</text>` : ''}`; }).join('')}${inner}<g class="mark" style="opacity:0"><line y1="8" y2="${H - PAD}"/></g></svg><div class="tip" role="status" hidden></div>`;
 
 /** Totals over time. Steps, because money goes in all at once and not a little each day. */
 export function line(box: HTMLElement, points: { at: number; total: bigint }[], money: (n: bigint) => string, hidden: boolean): void {

@@ -5,10 +5,10 @@ export const PERCENTS = [10, 25, 50] as const;
 export const STRICT_DAYS = 365;
 export const MIN_GIFT = 10_000_000n;
 export const RULES: Record<Rule, { name: string; short: string; long: (percent?: number) => string }> = {
-  wait: { name: 'Two-day wait', short: 'Ask, wait two days, then take it all', long: () => 'If you need it sooner, you ask, wait two days, and then take everything out.' },
-  emergency: { name: 'Emergency', short: 'Take a part at once, one time', long: p => `One time, you can take up to ${p ?? 25}% straight away. For the rest, you ask and wait two days.` },
+  wait: { name: 'Two-day wait', short: 'Wait 48 hours, then withdraw all', long: () => 'If you need it sooner, you ask, wait two days, and then take everything out.' },
+  emergency: { name: 'Emergency access', short: 'Withdraw a portion once', long: p => `One time, you can take up to ${p ?? 25}% straight away. For the rest, you ask and wait two days.` },
   flexible: { name: 'Flexible', short: 'Take out any amount, any time', long: () => 'You can take out any amount, any time. The date is only a goal.' },
-  strict: { name: 'Strict', short: 'Nothing comes out before the day', long: () => 'Nothing comes out before the day, for any reason. Nobody can help you open it, including us.' },
+  strict: { name: 'Strict lock', short: 'Nothing comes out before the day', long: () => 'Nothing comes out before the day, for any reason. Nobody can help you open it, including us.' },
 };
 export const canAsk = (v: Pick<Vault, 'rule'>): boolean => v.rule === 'wait' || v.rule === 'emergency';
 /** The most that can come out before the date without a wait. The contract has the last word. */

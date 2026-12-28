@@ -1,9 +1,10 @@
 import { call, SignedOut } from './api';
-import { esc, say } from './dom';
+import { ask, esc, say } from './dom';
 import './chat.css';
+import { prefs } from './prefs';
 
 interface Person {handle:string; photo:string|null}
-interface Contact extends Person {id:string;state:'accepted'|'pending'|'blocked';incoming:boolean;unread:number}
+interface Contact extends Person {preview?:string;id:string;state:'accepted'|'pending'|'blocked';incoming:boolean;unread:number}
 interface List extends Person {contacts:Contact[]}
 interface Post {id:string;mine:boolean;text:string;reaction:string|null;sent:string}
 const api = <T=unknown>(action:string, fields:object={}) => call<T>('POST','/chat',{action,...fields});
@@ -25,6 +26,56 @@ async function shrink(file:File) {
   image.close();
   return btoa(String.fromCharCode(...ctx.getImageData(0,0,48,48).data.filter((_,i)=>i%4!==3)));
 }
+interface Summary extends Person {unread:number;requests:number}
+let summary:Summary|null=null,owner='',pending=false,checked=0;
+const painted = new WeakMap<Element,string>();
+function resetIdentity(){
+  for(const el of document.querySelectorAll<HTMLElement>('[data-handle], [data-social-summary], [data-tab=friends] i')){
+    if(el.matches('i')) el.hidden=true;
+    el.textContent='';
+  }
+  for(const box of document.querySelectorAll<HTMLElement>('[data-profile-face],#nav-me')){
+    box.querySelector('canvas')?.remove();
+    const fallback=box.querySelector<HTMLElement>('.ava');
+    if(fallback)fallback.hidden=false;
+  }
+}
+export function clearSocial(){
+  summary=null;owner='';checked=0;
+  document.querySelector<HTMLDialogElement>('.chat-box')?.close();
+  resetIdentity();
+}
+export function updateSocial(address:string) {
+  if(owner && owner!==address)clearSocial();
+  owner=address;
+  if(!address)return;
+  if(summary?.handle){
+    const total=summary.unread+summary.requests;
+    for(const el of document.querySelectorAll<HTMLElement>('[data-tab=friends] i')){
+      el.hidden=!total;el.textContent=total>9?'9+':String(total);
+    }
+    const handle=document.querySelector<HTMLElement>('[data-handle]');
+    if(handle)handle.textContent='@'+summary.handle;
+    const message=document.querySelector<HTMLElement>('[data-social-summary]');
+    if(message)message.textContent='@'+summary.handle+' · '+summary.unread+' unread · '+summary.requests+' requests';
+    if(summary.photo) for(const box of document.querySelectorAll<HTMLElement>('[data-profile-face],#nav-me')){
+      if(box.querySelector('canvas') && painted.get(box)===summary.photo) continue;
+      const fallback=box.querySelector<HTMLElement>('.ava');
+      if(fallback)fallback.hidden=true;
+      box.querySelector('canvas')?.remove();
+      box.insertAdjacentHTML('beforeend',face(summary));
+      paint(box,summary);
+      painted.set(box,summary.photo);
+    }
+  }
+  if(document.hidden || pending || Date.now()-checked<20000 || document.querySelector('.chat-box'))return;
+  pending=true;checked=Date.now();
+  api<Summary>('summary').then(data=>{
+    if(owner!==address)return;
+    if(summary && (!data.handle || (summary.photo && !data.photo)))resetIdentity();
+    summary=data;updateSocial(address);
+  }).catch(()=>{}).finally(()=>{pending=false});
+}
 export function openChat() {
   if(document.querySelector('.chat-box')) return;
   const box=document.createElement('dialog');
@@ -37,13 +88,14 @@ export function openChat() {
   header.innerHTML='Loading…'+close;
   box.showModal();
   let current:Contact|undefined, contacts:Contact[]=[], busy=false, last='', timer=0;
+  let previews=false;
   const leave=()=>box.close();
   window.addEventListener('hashchange',leave);
-  box.onclose=()=>{clearInterval(timer);window.removeEventListener('hashchange',leave);box.remove()};
+  box.onclose=()=>{clearInterval(timer);window.removeEventListener('hashchange',leave);box.remove();checked=0;if(owner)updateSocial(owner)};
   const form=(action:string,label:string)=>`<form data-task="${action}"><input required aria-label="${label}" placeholder="${action==='send'?'Message…':'Username'}" autocomplete="off" maxlength="${action==='send'?1000:21}" ${action==='send'?'':'autocapitalize="none" spellcheck="false"'}><button>${label}</button></form>`;
   async function refresh() {
     if(!current) {
-      const me=await api<List>('list');
+      const me=await api<List>('list',previews&&!prefs.hideBalance?{text:'preview'}:{});
       if(!box.open || JSON.stringify(me)===last) return;
       const draft=area.querySelector<HTMLInputElement>('[data-task=invite] input')?.value;
       last=JSON.stringify(me);
@@ -52,12 +104,15 @@ export function openChat() {
         area.innerHTML='<h2>Choose a username</h2><p>Friends can find you by your exact username. Choose a permanent name with 3–20 letters, numbers or underscores, starting with a letter.</p>'+form('register','Create')+'<p>Only accepted friends can message you. Messages are encrypted on the server. Never share wallet secrets.</p>';
         return;
       }
-      contacts=me.contacts;
+      const rank=(c:Contact)=>c.state==='pending'?0:c.state==='accepted'?1:2;
+      contacts=me.contacts.toSorted((a,b)=>rank(a)-rank(b)||b.unread-a.unread);
       const y=area.scrollTop;
       area.innerHTML=`<div class="chat-person">${face(me)}<strong>@${esc(me.handle)}</strong><label>Photo<input aria-label="Choose profile picture" type="file" accept="image/png,image/jpeg,image/webp"></label>${me.photo?button('clear','Remove'):''}</div>
         <p>Only accepted friends see your photo. Vault balances stay private.</p><h3>Add a friend</h3>
-        ${form('invite','Invite')}<h3>Conversations</h3>`+
-        (contacts.map(c=>`<div class="chat-person" data-pair="${c.id}">${face(c)}${c.state==='accepted'?button('open','@'+esc(c.handle)+(c.unread?` <b>${c.unread}</b>`:'')):'<strong>@'+esc(c.handle)+'</strong>'}
+        ${form('invite','Invite')}<p>Enter an exact username. No public directory.</p>
+        ${prefs.hideBalance?'':button('previews',previews?'Hide message previews':'Show previews for this session')}
+        ${contacts.length>2?'<input class="filter-friends" type="search" aria-label="Filter friends" placeholder="Filter by username">':''}`+
+        (contacts.map((c,i)=>`${!i||c.state!==contacts[i-1]!.state?`<h3>${c.state==='accepted'?'Conversations':c.state==='pending'?'Requests':'Blocked'}</h3>`:''}<div class="chat-person"  data-pair="${c.id}">${face(c)}${c.state==='accepted'?button('open','@'+esc(c.handle)+(c.unread?` <b>${c.unread}</b>`:'')+(previews&&c.preview&&!prefs.hideBalance?`<small>${esc(c.preview)}</small>`:'')):'<strong>@'+esc(c.handle)+'</strong>'}
         ${c.state==='blocked'?button('unblock','Unblock'):c.state==='pending'?(c.incoming?button('accept','Accept')+button('remove','Decline')+button('block','Block'):button('remove','Cancel request')):'<span>›</span>'}</div>`).join('')||'<p>Invite a friend to start your first conversation.</p>');
       if(draft)area.querySelector<HTMLInputElement>('form input')!.value=draft;
       paint(area,me);
@@ -92,7 +147,9 @@ export function openChat() {
       current=undefined;last='';area.replaceChildren();foot.replaceChildren();
       header.innerHTML='<strong>Friends &amp; chat</strong>'+close;
     }
-    status.textContent=message+' ';
+    if(status.textContent==='Sending…'){
+      status.textContent='Send not confirmed. Refresh to check before retrying. '+message+' ';
+    } else status.textContent=message+' ';
     status.insertAdjacentHTML('beforeend',button('retry','Refresh'));
   }
   async function run(task:()=>Promise<void>) {
@@ -119,11 +176,19 @@ export function openChat() {
     void run(async()=>{
       status.textContent='';
       if(target!==current?.id || !f.isConnected)return;
+      if(action==='send')status.textContent='Sending…';
       await api(action,action==='send'?{pair:target,text:value}:{handle});
+      status.textContent=action==='send'?'Sent':action==='invite'?'Request sent':'';
       if(input.value.trim()===value)input.value='';
       area.scrollTop=area.scrollHeight;
       await refresh();
     });
+  };
+  box.oninput=e=>{
+    const search=e.target as HTMLInputElement;
+    if(!search.matches('.filter-friends'))return;
+    const value=search.value.toLowerCase().trim().replace(/^@/,'');
+    area.querySelectorAll<HTMLElement>('[data-pair]').forEach((el,i)=>el.hidden=!contacts[i]!.handle.includes(value));
   };
   box.onchange=e=>{
     const file=(e.target as HTMLInputElement).files?.[0];
@@ -134,13 +199,20 @@ export function openChat() {
     if(!b||!action)return;
     if(action==='close')return leave();
     if(action==='retry')return void run(async()=>{status.textContent='';await refresh()});
-    if(['block','remove'].includes(action)&&!confirm('End this connection and clear the conversation for both people?'))return;
-    if(action==='delete'&&!confirm('Delete this message for both people?'))return;
-    if(action==='report'&&!confirm('Save a copy of this message for Breakday to review?'))return;
+
+
+
     const pair=current?.id??b.closest<HTMLElement>('[data-pair]')?.dataset.pair;
     const post=b.closest<HTMLElement>('[data-post]')?.dataset.post;
     void run(async()=>{
       if(!b.isConnected)return;
+      if(action==='previews'){previews=!previews;last='';await refresh();return}
+      const titles:Record<string,string>={block:'Block this account?',remove:'End this connection?',report:'Report this message?',delete:'Delete this message?'};
+      if(titles[action]){
+        const detail=action==='report'?'Save a copy for Breakday to review.':action==='delete'?'This removes the message for both people.':'The request or connection and chat history will be removed for both people.';
+        const answer=await ask(`<h2>${titles[action]}</h2><p>${detail}</p><div class="st"><button class="pill soft full" data-x="no" autofocus>Cancel</button><button class="pill dark full" data-x="yes">${esc(b.textContent)}</button></div>`);
+        if(answer!=='yes'||!box.open||!b.isConnected)return;
+      }
       status.textContent='';
       if(action==='open'||action==='back'){
         current=action==='open'?contacts.find(c=>c.id===pair):undefined;
@@ -157,9 +229,9 @@ export function openChat() {
   void run(refresh);
   timer=window.setInterval(()=>{
     if(document.hidden || busy || polling || !box.open || box.querySelector('details[open],section input:focus') ||
-       area.querySelector<HTMLInputElement>('form input')?.value)return;
+       area.querySelector<HTMLInputElement>('form input')?.value || area.querySelector<HTMLInputElement>('.filter-friends')?.value)return;
     polling=refresh().then(()=>{
       if(status.querySelector('[data-chat=retry]'))status.textContent='';
     }).catch(failure).finally(()=>{polling=undefined});
-  },8000);
+  },3500);
 }

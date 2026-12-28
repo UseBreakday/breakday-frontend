@@ -20,7 +20,8 @@ test.beforeEach(async ({ page }) => {
 test('receiving shows the address, and says when money arrives', async ({ page }) => {
   await real(page);
   await expect(page.locator('.purse')).toContainText('$50');
-  await page.locator('.purse').getByRole('button', { name: 'Receive' }).click();
+  await page.locator('[data-act=transfer-menu]').click();
+  await page.locator('#sheet').getByRole('button', { name: 'Receive' }).click();
   const sheet = page.locator('#sheet');
   expect((await sheet.locator('.secret').textContent())!.replace(/\s/g, '')).toBe(ME);
   await expect(sheet.locator('.qr svg')).toBeVisible();
@@ -35,7 +36,8 @@ test('receiving shows the address, and says when money arrives', async ({ page }
 
 test('sending checks everything, shows the whole address, and needs a clear yes', async ({ page }) => {
   await real(page);
-  await page.locator('.purse').getByRole('button', { name: 'Send' }).click();
+  await page.locator('[data-act=transfer-menu]').click();
+  await page.locator('#sheet').getByRole('button', { name: 'Send' }).click();
   const sheet = page.locator('#sheet'), next = sheet.getByRole('button', { name: 'Next' }), says = sheet.getByRole('alert');
   await next.click(); await expect(says).toContainText('Paste their whole address');
   await sheet.locator('[name=to]').fill(ME); await next.click(); await expect(says).toContainText('your own address');
@@ -65,7 +67,8 @@ test('sending checks everything, shows the whole address, and needs a clear yes'
 
 test('money never goes where it would be lost', async ({ page }) => {
   const send = async () => {
-    await page.locator('.purse').getByRole('button', { name: 'Send' }).click();
+    await page.locator('[data-act=transfer-menu]').click();
+  await page.locator('#sheet').getByRole('button', { name: 'Send' }).click();
     await page.locator('#sheet [name=to]').fill(YOU);
     await page.locator('#sheet [name=amount]').fill('5');
     await page.locator('#sheet').getByRole('button', { name: 'Next' }).click();
@@ -78,7 +81,8 @@ test('money never goes where it would be lost', async ({ page }) => {
   await expect(page.locator('#toast')).toContainText('needs a memo');
   expect((await did(page)).filter(x => (x as string[])[0] === 'pay')).toEqual([]);
   await real(page, { wallet: '0' });
-  await page.locator('.purse').getByRole('button', { name: 'Send' }).click();
+  await page.locator('[data-act=transfer-menu]').click();
+  await page.locator('#sheet').getByRole('button', { name: 'Send' }).click();
   await page.locator('#sheet').getByRole('button', { name: 'Receive money' }).click();
   await expect(page.locator('#sheet')).toContainText('Only USDC');
 });

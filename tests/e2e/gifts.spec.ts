@@ -68,7 +68,7 @@ test('a strict vault needs a clear yes, and never more than a year', async ({ pa
   await page.getByRole('checkbox').check();
   await expect(page.locator('#shut-it')).toBeEnabled();
   await page.locator('#shut-it').scrollIntoViewIfNeeded();
-  await page.locator('#shut-it').dispatchEvent('pointerdown', { pointerType: 'mouse', button: 0 });
+  await page.locator('#shut-it').dispatchEvent('pointerdown', { pointerType: 'mouse', isPrimary: true, button: 0 });
   await expect(page.locator('#vault-side')).toContainText('This one stays shut');
   await expect(page.getByRole('button', { name: 'Ask to open it early' })).toHaveCount(0);
   await fits(page);

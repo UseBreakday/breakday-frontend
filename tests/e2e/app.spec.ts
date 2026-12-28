@@ -16,13 +16,13 @@ test.afterEach(() => expect(problems).toEqual([]));
 async function holdDown(page: Page, id: string) {
   const button = page.locator(id);
   await button.scrollIntoViewIfNeeded();
-  await button.dispatchEvent('pointerdown', { pointerType: 'mouse', button: 0 });
+  await button.dispatchEvent('pointerdown', { pointerType: 'mouse', isPrimary: true, button: 0 });
 }
 const noSideScroll = (page: Page) => expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 
 test('the first page tells the story and plans', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Locked until\s*the day\./);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Save today\.\s*Unlock on your day\./);
   await noSideScroll(page);
   await page.goto('/#plan');
   await expect(page.locator('#p-sum')).toHaveText('$875');

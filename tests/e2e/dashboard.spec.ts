@@ -16,12 +16,12 @@ test.afterEach(() => expect(problems).toEqual([]));
 
 test('someone new gets a short tour once, and can try locking one', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('link', { name: 'Try demo' }).click();
+  await page.getByRole('link', { name: 'Explore demo' }).click();
   const sheet = page.locator('#sheet');
   await expect(sheet).toContainText('Pick something worth waiting for');
   for (let i = 0; i < 3; i++) await sheet.getByRole('button', { name: 'Next' }).click();
   await sheet.getByRole('button', { name: 'Back' }).click();
-  await expect(sheet).toContainText('It stays shut');
+  await expect(sheet).toContainText('Choose a withdrawal rule');
   await sheet.getByRole('button', { name: 'Next' }).click();
   await sheet.getByRole('button', { name: 'Try locking one' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('What’s it for?');
@@ -36,8 +36,8 @@ test('the dashboard adds up, filters, sorts and hides amounts', async ({ page })
   const v = page.locator('#v-vaults');
   await expect(v).toContainText('Ada');
   await expect(v.locator('h1')).toHaveText('₦2,265,000');
-  await expect(v.locator('.lead').first()).toContainText('$1,510 in test USDC');
-  await expect(v.locator('.strip')).toContainText('Ready to take out₦1,050,000');
+  await expect(v.locator('.summary-panel small').first()).toContainText('$1,510 in test USDC');
+  await expect(v.locator('.strip')).toContainText('Available now₦1,128,750');
   await expect(v).toContainText('Rates By Exchange Rate API');
   await noSideScroll(page);
   await v.getByRole('button', { name: 'Ready to open' }).click();
@@ -60,6 +60,7 @@ test('adding money from the dashboard', async ({ page }) => {
   await page.goto('/#vaults');
   await page.locator('#v-vaults').getByRole('button', { name: 'Add money' }).click();
   const sheet = page.locator('#sheet');
+  await sheet.getByText('Save from my wallet').click();
   await sheet.getByLabel('How much, in dollars?').fill('9999');
   await expect(sheet).toContainText('About ₦14,998,500');
   await sheet.getByRole('button', { name: 'Add it' }).click();
@@ -68,7 +69,7 @@ test('adding money from the dashboard', async ({ page }) => {
   await sheet.getByLabel('How much, in dollars?').fill('7.25');
   await sheet.getByRole('button', { name: 'Add it' }).click();
   await expect(page.locator('#toast')).toContainText('$7.25 is in “Rent”');
-  await expect(page.locator('#v-vaults h1')).toHaveText('$1,517.25');
+  await expect(page.locator('#v-vaults h1')).toHaveText('₦2,275,875');
 });
 
 test('insights change with the dates and can be saved', async ({ page }) => {
@@ -84,6 +85,7 @@ test('insights change with the dates and can be saved', async ({ page }) => {
   await v.getByRole('button', { name: 'Choose dates' }).click();
   await expect(v.getByLabel('From', { exact: true })).toBeVisible();
   await v.getByRole('button', { name: 'All time' }).click();
+  await v.getByRole('button',{name:'Activity',exact:true}).click();
   const file = page.waitForEvent('download');
   await v.getByRole('button', { name: 'Save as CSV' }).click();
   const text = readFileSync(await (await file).path(), 'utf8');
@@ -93,14 +95,14 @@ test('insights change with the dates and can be saved', async ({ page }) => {
   expect(readFileSync(await (await doc).path(), 'latin1').startsWith('%PDF-1.4')).toBe(true);
 });
 
-test('notices are counted until they are read', async ({ page }) => {
+test('sample alerts highlight ready vaults without a fake unread badge', async ({ page }) => {
   await start(page);
   await page.goto('/#vaults');
   const dot = page.locator('.bell i').filter({ visible: true });
-  await expect(dot).toHaveCount(1);
+  await expect(dot).toHaveCount(0);
   await page.goto('/#notices');
   await expect(page.locator('#v-notices')).toContainText('“New laptop” is ready to open.');
-  await expect(page.locator('#v-notices')).toContainText('You’ve put away $1,000 in total.');
+  await expect(page.locator('#v-notices')).toContainText('Needs attention');
   await page.goto('/#vaults');
   await expect(dot).toHaveCount(0);
 });
@@ -214,4 +216,36 @@ test('deposit chart updates its period, currency and keyboard readout', async ({
   await noSideScroll(page);
   await page.getByRole('button',{name:'Hide amounts'}).first().click();
   await expect(trend).not.toContainText(/[$₦]\d/);
+});
+
+test('a ready vault is visible before charts and cancellation leaves it intact', async ({page}) => {
+  await start(page);
+  await page.goto('/#vaults');
+  await expect(page.locator('#v-vaults .grid > *').first()).toBeInViewport();
+  await page.locator('.unlock-link').click();
+  const open = page.locator('#open-it');
+  await open.press('Enter');
+  await expect(page.locator('#sheet')).toContainText('Confirm opening');
+  await page.locator('#sheet [data-x=no]').click();
+  await expect(open).toBeVisible();
+  await open.click();
+  await expect(page.locator('#sheet')).toContainText('Confirm opening');
+  await page.keyboard.press('Escape');
+  await expect(open).toBeVisible();
+});
+
+test('mobile shortcuts, friends and secondary pages stay reachable', async ({page}) => {
+  await page.setViewportSize({width: 360, height: 760});
+  await start(page);
+  await page.goto('/#vaults');
+  await page.locator('#tabs [data-tab=friends]').click();
+  await expect(page.locator('#v-friends')).toContainText('Accountability friends');
+  await page.locator('#tabs [data-act=actions]').click();
+  await page.locator('#sheet [data-x=explore]').click();
+  for (const id of ['explore','notices']) {
+    await page.goto('/#'+id);
+    const heading = page.locator('#v-'+id+' h1');
+    await expect(heading).toBeVisible();
+    await expect.poll(() => heading.evaluate(el => el.getBoundingClientRect().top - document.querySelector('.back:not([hidden])')!.getBoundingClientRect().bottom)).toBeGreaterThanOrEqual(0);
+  }
 });

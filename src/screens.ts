@@ -1,4 +1,4 @@
-import { transferButtons } from './transfers';
+import { takeable } from './rules';
 import type { Me } from './api';
 import { balance, referenceAmount, HIDDEN, local, rateFor, rateNote, shown } from './currency';
 import { DAY, count, daysUntil, full, iso, monthStart, plus, short, today, weekStart, withTime } from './dates';
@@ -9,7 +9,7 @@ import { wrappedCard } from './wrapped';
 import { badgeWall, bests, earned, skipCard, unspent, upNext } from './habit-screens';
 import { explorer, WHAT } from './export';
 import { badge } from './icons';
-import { purse } from './pay';
+
 import { dollars, perWeek, units, usd } from './money';
 import { flags, type Currency, CURRENCIES, prefs } from './prefs';
 import { between, buckets, consistency, deposits, finish, growth, opensAt, pace, pick, sum, weekStreak, type Filter, type Moment, type Sort } from './stats';
@@ -46,22 +46,46 @@ export function dashboard(s: Scene, filter: Filter, sort: Sort, card: (v: Vault,
   const { store } = s, open = store.vaults.filter(v => !v.closed), ready = open.filter(s.ready), locked = sum(open.map(v => ({ amount: v.saved }) as Moment)), free = sum(ready.map(v => ({ amount: v.saved }) as Moment));
   const hour = new Date().getHours(), hello = `Good ${hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening'}${firstName() ? `, ${esc(firstName())}` : ''}`, est = referenceAmount(locked);
   const next = open.filter(v => !s.ready(v)).toSorted((a, b) => opensAt(a) - opensAt(b))[0];
-  const month = s.moments ? sum(between(deposits(s.moments), monthStart(Date.now()).getTime(), Infinity)) : null, goal = prefs.monthlyGoal ? BigInt(prefs.monthlyGoal) : 0n, streak = s.moments ? weekStreak(s.moments) : 0;
-  const strip = `<div class="strip"><div><span>Ready to take out</span><b>${balance(free)}</b><small>${ready.length ? count(ready.length, 'vault') : 'Nothing yet'}</small></div>
-    ${month === null ? '' : `<div><span>Put in this month</span><b>${balance(month)}</b>${goal ? `<div class="prog" role="img" aria-label="${Math.min(100, Math.floor(dollars(month) / dollars(goal) * 100))}% of your monthly goal"><i style="width:${Math.min(100, dollars(month) / dollars(goal) * 100)}%"></i></div><small>${month >= goal ? 'Monthly goal reached' : `of ${balance(goal)}`}</small>` : '<small><a class="txt" href="#profile">Set a monthly goal</a></small>'}</div>
-    <div><span>Saving streak</span><b>${streak ? count(streak, 'week') : 'Not yet'}</b><small>${streak ? 'in a row' : 'Put in a little to start one'}</small></div>`}
-    <div><span>Next to open</span><b>${next ? short(opensAt(next)) : 'None'}</b><small>${next ? esc(next.name) : 'Start a vault to see one'}</small></div></div>`;
+  const accessible = free + open.filter(v=>!s.ready(v)).reduce((n,v)=>n+takeable(v),0n);
+  const strip = `<div class="strip balances">
+    <div><span>Still locked</span><b>${balance(locked-accessible)}</b></div>
+    <div><span>Available now</span><b>${balance(accessible)}</b></div>
+    <div class="purse"><span>In wallet</span><b>${balance(store.wallet)}</b></div>
+  </div>`;
   const list = pick(store.vaults, filter, sort, prefs.archived, s.ready), going = open.filter(v => !s.ready(v) && !v.earlyAt);
   const track = going.map(v => { const f = finish(v), by = f && f.getTime() <= v.openAt; return `<div>${badge(v.kind, 'sm')}<b>${esc(v.name)}</b>${standing(v, false)}<span>${left(v) ? `${prefs.hideBalance ? HIDDEN : usd(perWeek(left(v), daysUntil(v.openAt)))} a week${f ? `<small>${by ? 'At your pace, done by' : 'At your pace, done in'} ${by ? short(f) : f.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</small>` : ''}` : 'Nothing more needed'}</span></div>`; }).join('');
   const recent = s.moments?.slice(-5).toReversed() ?? [];
-  return `<div class="hi"><span>${hello}</span>${eye()}</div><h1>${balance(locked)}</h1><p class="lead">locked away${store.sample ? ' in sample vaults' : ''}${est ? ` · ${est} in test USDC · ${prefs.currency} estimate` : ''}</p>
-    <div class="row go"><button type="button" class="pill dark big" data-act="quick" ${open.length ? '' : 'disabled'}>Add money</button><a class="pill card2 big" href="#new">Start a vault</a>${open.length && (store.sample || s.signedIn) ? '<button type="button" class="pill card2 big" data-act="skip">I didn’t spend it</button>' : ''}</div>${unspent(s.skips)}${purse(store.wallet)}${transferButtons()}
-    ${s.key === 'unkept' && store.vaults.length ? '<div class="card sign"><h3>Keep a copy of your key</h3><p class="soft">It’s your way back in if you ever lose your phone and its account. It takes a minute.</p><button type="button" class="pill soft" data-act="keep-copy">Keep a copy</button></div>' : ''}${store.vaults.length ? strip : ''}${s.moments ? (deposits(s.moments).length ? '<div class="card chart"><div class="top"><h3>Deposits</h3><a class="txt" href="#insights">See more</a></div><div data-trend></div></div>' : '') : s.canSignIn && store.vaults.length ? SIGN('how your savings grow') : ''}
+  return `<div class="hi"><span>${hello}</span><a class="txt" href="#explore">Explore</a>${eye()}</div>
+    <div class="summary-panel"><p>Total in vaults</p><h1>${balance(locked)}</h1>
+    ${est ? `<small>${est} in test USDC · ${prefs.currency} estimate</small>` : ''}
+    ${strip}
+    ${accessible>free ? '<small>Includes flexible or one-time emergency access. Review the rules before withdrawing.</small>' : ''}
+    <div class="money-actions"><button class="pill dark" data-act="add-menu">Add money</button><button class="pill soft" data-act="fx-withdraw">Withdraw</button><button class="pill soft" data-act="transfer-menu">Transfer</button></div></div>
+    ${ready.length ? `<a class="unlock-link" href="#vault-${ready[0]!.id}">${count(ready.length,'vault')} ready to open <b>${balance(free)} →</b></a>` : next ? `<a class="unlock-link" href="#vault-${next.id}">Next · ${esc(next.name)} <b>${short(opensAt(next))} →</b></a>` : ''}
+    ${store.sample ? '<small class="sample-note">Sample balances · No real money</small>':''}
+    <div class="top go vault-title"><h2>Your vaults</h2><a class="txt" href="#new">Start a vault</a></div>
+    ${s.key === 'unkept' && store.vaults.length ? '<div class="card sign"><h3>Keep a copy of your key</h3><p class="soft">It’s your way back in if you ever lose your phone and its account. It takes a minute.</p><button type="button" class="pill soft" data-act="keep-copy">Keep a copy</button></div>' : ''}
     ${store.vaults.length ? `<div class="tools"><div class="chips" role="group" aria-label="Which vaults to show">${FILTERS.map(([k, t]) => `<button type="button" data-filter="${k}" aria-pressed="${k === filter}">${t}</button>`).join('')}</div><label class="sort"><span>Sort by</span><select data-sort>${SORTS.map(([k, t]) => `<option value="${k}" ${k === sort ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>` : ''}
     <div class="grid">${list.length ? list.map((v, i) => card(v, !i)).join('') : store.vaults.length ? '<div class="empty"><h2>None here.</h2><p>No vaults match this. Try “All”.</p></div>' : '<div class="empty"><h2>Nothing locked yet.</h2><p>Pick something you’re waiting for, choose the day, and put the first few dollars in.</p></div>'}<a class="v add" href="#new"><svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24"/><path d="M26 16v20M16 26h20"/></svg>Start a vault</a></div>
-    <div class="nudge"><a href="#ideas"><b>Need an idea?</b><span>Challenges and ready-made plans</span></a><a href="#coach"><b>Not sure how much?</b><span>Ask the savings coach</span></a><a href="#groups"><b>Saving with others?</b><span>Start or see a group</span></a><a href="#gifts"><b>Give someone a gift</b><span>Locked until their day</span></a>${wrappedCard(s)}</div>
     ${upNext(s, s.plans)}${track ? `<h2 class="sec">To stay on track</h2><div class="list pacing">${track}</div>` : ''}
+${s.moments ? (deposits(s.moments).length ? '<div class="card chart"><div class="top"><h3>Deposits</h3><a class="txt" href="#insights">See more</a></div><div data-trend></div></div>' : '') : s.canSignIn && store.vaults.length ? SIGN('how your savings grow') : ''}
     ${recent.length ? `<div class="top sec"><h2>Lately</h2><a class="txt" href="#insights">See everything</a></div><div class="list log">${recent.map(m => row(m, nameOf(s)(m.vaultId))).join('')}</div>` : ''}${RATES()}`;
+}
+
+export function explore(s:Scene):string {
+  return `<h1>Explore</h1><p class="lead">More ways to save</p>
+    <div class="nudge discover"><a href="#founding"><b>Founding 100</b><span>Try the seven-day savings challenge</span></a><a href="#ideas"><b>Savings challenges</b><span>Challenges and ready-made plans</span></a><a href="#coach"><b>Savings coach</b><span>Ask the savings coach</span></a><a href="#groups"><b>Groups</b><span>Start or see a group</span></a><a href="#gifts"><b>Give someone a gift</b><span>Locked until their day</span></a>${wrappedCard(s)}</div>
+    <button class="pill dark" data-act="skip">I didn’t spend it</button>${unspent(s.skips)}`;
+}
+
+export function friendsPage(s:Scene):string {
+  const active=s.store.vaults.filter(v=>!v.closed);
+  return `<h1>Friends</h1><p class="lead">Stay in touch while you save.</p>
+    <div class="card social"><h3>Messages & requests</h3><p data-social-summary class="soft">${s.store.sample?'Join Breakday to message friends.':'Use a username to invite a friend. Only accepted friends can message you.'}</p>
+    <button class="pill dark" data-act="${s.store.sample?'join':'open-chat'}">${s.store.sample?'Join Breakday':'Open chat'}</button></div>
+    <a href="#groups" class="card social"><h3>Savings groups →</h3><p class="soft">Work towards a shared goal in separate vaults.</p></a>
+    <div class="card social"><h3>Accountability friends</h3><p class="soft">Choose a vault to manage its support person. Chat friends don’t automatically receive vault alerts. Neither can move your money.</p>
+    ${active.map(v=>`<a class="unlock-link" href="#vault-${v.id}">${esc(v.name)} →</a>`).join('')||'<a class="pill soft" href="#new">Start a vault</a>'}</div>`;
 }
 
 /* Insights */
@@ -84,7 +108,7 @@ function heat(moments: Moment[]): string {
   }
   return `<div class="heat" role="img" aria-label="You put money in on ${count(days.size, 'day')} in the last 18 weeks">${cells}</div><div class="key"><span>${short(from)}</span><span>Less <i class="h0"></i><i class="h1"></i><i class="h2"></i><i class="h3"></i><i class="h4"></i> More</span><span>Now</span></div>`;
 }
-export function insights(s: Scene, range: Range, custom: [number, number], page: number): string {
+export function insights(s: Scene, range: Range, custom: [number, number], page: number, tab='Overview'): string {
   const top = `<h1>Insights</h1><p class="lead">${s.store.sample ? 'From the sample vaults' : 'From deposits confirmed on Stellar'}</p>`;
   if (!s.moments) return top + (s.canSignIn ? SIGN('your insights') : '<div class="card"><h3>Not available yet</h3><p class="soft">Your history will show here once our service is switched on.</p></div>');
   const all = s.moments, [from, to] = window(range, custom, all), some = between(all, from, to), paid = deposits(some), total = sum(paid), kept = consistency(all);
@@ -101,13 +125,16 @@ export function insights(s: Scene, range: Range, custom: [number, number], page:
   const goals = s.store.vaults.filter(v=>!v.closed && v.target>0n);
   const recent = sum(between(deposits(all), Date.now() - 90 * DAY, Infinity)), since = Math.min(90, Math.max(1, (Date.now() - Math.min(Date.now(), ...deposits(all).map(m => m.at))) / DAY)), ahead = since >= 14 ? units(Math.floor(dollars(recent) / since * 365)) : 0n;
   const rows = some.toReversed(), each = 20;
-  return `${top}<div class="tools"><div class="chips" role="group" aria-label="Which dates to show">${RANGES.map(([k, t]) => `<button type="button" data-range="${k}" aria-pressed="${k === range}">${t}</button>`).join('')}</div></div>
+  const tabs=['Overview','Breakdown','Activity'];
+  const goal=prefs.monthlyGoal ? BigInt(prefs.monthlyGoal) : 0n;
+  return `${top}<div class="segments" role="group" aria-label="Insight sections">${tabs.map(t=>`<button data-insight="${t}" aria-pressed="${tab===t}">${t}</button>`).join('')}</div><div class="tools"><div class="chips" role="group" aria-label="Which dates to show">${RANGES.map(([k, t]) => `<button type="button" data-range="${k}" aria-pressed="${k === range}">${t}</button>`).join('')}</div></div>
     ${range === 'custom' ? `<div class="dates"><label>From<input class="type" type="date" data-from max="${iso(today())}" value="${iso(custom[0])}"></label><label>To<input class="type" type="date" data-to max="${iso(today())}" value="${iso(custom[1])}"></label></div>` : ''}
     ${s.partial ? '<p class="fine">Some older history may be missing, because Stellar’s public servers only keep it for a limited time.</p>' : ''}
-    <div class="strip"><div><span>Put in</span><b>${balance(total)}</b><small>${count(paid.length, 'time')}</small></div><div><span>Usually</span><b>${paid.length ? balance(total / BigInt(paid.length)) : 'None'}</b><small>each time, on average</small></div><div><span>Vaults opened</span><b>${done}</b><small>${asked ? `Asked early ${count(asked, 'time')}${cancelled ? `, changed your mind ${count(cancelled, 'time')}` : ''}` : 'Never asked early'}</small></div><div><span>Weekly commitment</span><b>${kept === null ? 'None' : `${kept}%`}</b><small>of recent weeks had a deposit</small></div></div>
+    <div class="insight-part" ${tab==='Overview'?'':'hidden'}><div class="strip"><div><span>Put in</span><b>${balance(total)}</b><small>${count(paid.length, 'time')}</small></div><div><span>Usually</span><b>${paid.length ? balance(total / BigInt(paid.length)) : 'None'}</b><small>each time, on average</small></div><div><span>Vaults opened</span><b>${done}</b><small>${asked ? `Asked early ${count(asked, 'time')}${cancelled ? `, changed your mind ${count(cancelled, 'time')}` : ''}` : 'Never asked early'}</small></div><div><span>Weekly commitment</span><b>${kept === null ? 'None' : `${kept}%`}</b><small>of recent weeks had a deposit</small></div></div>
     <details class="card"><summary>How your weekly score works</summary><p>Each week with a deposit counts once, whatever the amount. We look back up to 12 weeks from today, starting no earlier than your first deposit. This week only counts once you save. Changing the date filter leaves this score unchanged.</p><p>Calculated on this device from available history. This measures saving frequency only. Withdrawals and cancellations never lower your score.</p></details>
     ${paid.length ? `<div class="two"><div class="card chart"><h3>Cumulative deposits</h3><div class="plot" data-plot="growth" tabindex="0"></div></div><div class="card chart"><h3>${to - from <= 31 * DAY ? 'Day by day' : to - from <= 190 * DAY ? 'Week by week' : 'Month by month'}</h3><div class="plot" data-plot="bars" tabindex="0"></div></div></div>` : '<div class="card"><h3>Nothing in these dates</h3><p class="soft">Try a longer time.</p></div>'}
-    <div class="two"><div class="card"><h3>Which days you save</h3>${heat(all)}</div><div class="card"><h3>Where it went</h3>${by.length ? `<div class="split-ring" style="background:conic-gradient(${segments.join(',')})"><span>${count(by.length,'vault')}</span></div>
+    <div class="card"><h3>This month</h3><p>${balance(thisMonth)}${goal ? ` of ${balance(goal)}` : ''} · ${count(weekStreak(all),'week')} in a row</p><a class="txt" href="#profile">Monthly goal settings</a></div></div>
+    <div class="insight-part" ${tab==='Breakdown'?'':'hidden'}><div class="two"><div class="card"><h3>Which days you save</h3>${heat(all)}</div><div class="card"><h3>Where it went</h3>${by.length ? `<div class="split-ring" style="background:conic-gradient(${segments.join(',')})"><span>${count(by.length,'vault')}</span></div>
     ${by.map(({v,n},i)=>`<div class="allocation"><i style="background:${colors[i%colors.length]}"></i><span>${esc(v.name)}</span><b>${balance(n)}</b></div>`).join('')}` : '<p class="soft">Nothing in these dates.</p>'}</div></div>
     ${goals.length ? `<div class="card"><h3>Current goals</h3><div class="goal-rings">${goals.map(v=>{
       const percent=Math.min(100,Number(v.saved*100n/v.target));
@@ -117,23 +144,23 @@ export function insights(s: Scene, range: Range, custom: [number, number], page:
     <div class="two">${skipCard(s.skips, from, to)}${bests(all)}</div>
     ${ahead ? `<div class="card say2"><p>At your pace over the last ${since >= 90 ? 'three months' : count(Math.ceil(since), 'day')}, you’d put in about <b>${balance(ahead)}</b> over the next year.</p></div>` : ''}
     ${badgeWall(earned(s, s.skips))}
-    <div class="top sec"><h2>Everything that happened</h2><div class="row"><button type="button" class="pill card2" data-act="csv" ${rows.length ? '' : 'disabled'}>Save as CSV</button><button type="button" class="pill card2" data-act="pdf" ${rows.length ? '' : 'disabled'}>Save as PDF</button></div></div>
-    ${rows.length ? `<div class="list log">${rows.slice(0, page * each).map(m => row(m, nameOf(s)(m.vaultId))).join('')}</div>${rows.length > page * each ? '<button type="button" class="pill card2 big full" data-act="more">Show more</button>' : ''}` : ''}${RATES()}`;
+    </div><div class="insight-part" ${tab==='Activity'?'':'hidden'}><div class="top sec"><h2>Everything that happened</h2><div class="row"><button type="button" class="pill card2" data-act="csv" ${rows.length ? '' : 'disabled'}>Save as CSV</button><button type="button" class="pill card2" data-act="pdf" ${rows.length ? '' : 'disabled'}>Save as PDF</button></div></div>
+    ${rows.length ? `<div class="list log">${rows.slice(0, page * each).map(m => row(m, nameOf(s)(m.vaultId))).join('')}</div>${rows.length > page * each ? '<button type="button" class="pill card2 big full" data-act="more">Show more</button>' : ''}` : '<p>No activity in this period.</p>'}</div>${RATES()}`;
 }
 export const plots = (s: Scene, from: number, to: number) => ({ growth: growth(between(s.moments ?? [], from, to), from, to), bars: buckets(s.moments ?? [], from, to) });
 
 /* Notices: worked out from the vaults, so they are always true */
-export interface Notice { at: number; text: string; href: string; kind: Vault['kind'] }
+export interface Notice { at: number; text: string; href: string; kind: Vault['kind']; deposit?:boolean; urgent?:boolean }
 export interface Letter { vaultId: number; text: string; at: number; from: string }
 export function notices(s: Scene, letters: Letter[], now = Date.now()): Notice[] {
   const list: Notice[] = [], money = (n: bigint) => shown(n), since = now - 90 * DAY;
-  const add = (v: Vault | undefined, at: number, text: string) => { if (v && at <= now && at >= since) list.push({ at, text, href: `#vault-${v.id}`, kind: v.kind }); };
+  const add = (v: Vault | undefined, at: number, text: string, flags:Partial<Pick<Notice,'urgent'|'deposit'>>={}) => { if (v && at <= now && at >= since) list.push({ at, text, href: `#vault-${v.id}`, kind: v.kind, ...flags }); };
   const find = (id: number) => s.store.vaults.find(v => v.id === id);
   for (const v of s.store.vaults.filter(x => !x.closed)) {
     const q = `“${v.name}”`;
-    if (s.ready(v)) add(v, opensAt(v), `${q} is ready to open.`);
-    else if (v.earlyAt) add(v, Math.min(now, v.earlyAt - 2 * DAY), `You asked to open ${q} early. It opens on ${withTime(v.earlyAt)}, and you can still change your mind.`);
-    else if (v.openAt - now < DAY) add(v, v.openAt - DAY, `${q} opens tomorrow.`);
+    if (s.ready(v)) add(v, opensAt(v), `${q} is ready to open.`,{urgent:true});
+    else if (v.earlyAt) add(v, Math.min(now, v.earlyAt - 2 * DAY), `You asked to open ${q} early. It opens on ${withTime(v.earlyAt)}, and you can still change your mind.`,{urgent:true});
+    else if (v.openAt - now < DAY) add(v, v.openAt - DAY, `${q} opens tomorrow.`,{urgent:true});
     const p = s.ready(v) || v.earlyAt ? null : pace(v);
     if (p?.state === 'behind') add(v, Math.max(v.createdAt, weekStart(now).getTime()), `${q} is ${money(p.by)} behind its plan. A little extra each week brings it back.`);
   }
@@ -142,7 +169,7 @@ export function notices(s: Scene, letters: Letter[], now = Date.now()): Notice[]
   for (const m of s.moments ?? []) {
     const v = find(m.vaultId), q = v ? `“${v.name}”` : 'a vault';
     if (m.type === 'deposited' && m.amount !== null) {
-      add(v, m.at, `${money(m.amount)} went into ${q}.`);
+      add(v, m.at, `${money(m.amount)} went into ${q}.`,{deposit:true});
       const before = total, was = inside.get(m.vaultId) ?? 0n;
       total += m.amount;
       inside.set(m.vaultId, was + m.amount);
@@ -164,8 +191,23 @@ export function notices(s: Scene, letters: Letter[], now = Date.now()): Notice[]
 }
 export function inbox(list: Notice[], s: Scene): string {
   const seen = prefs.noticesSeenAt * 1000;
-  return `<h1>Notices</h1><p class="lead">${s.store.sample ? 'From the sample vaults' : 'About your vaults'}</p>${list.length ? `<div class="list inbox">${list.map(n => `<a href="${n.href}" class="${n.at > seen ? 'new' : ''}">${badge(n.kind, 'sm')}<span>${esc(n.text)}<small>${withTime(n.at)}</small></span></a>`).join('')}</div>` : '<div class="card"><h3>All quiet</h3><p class="soft">When something happens to a vault, you’ll see it here.</p></div>'}
-    ${s.mail ? '<p class="fine">Want these by email? <a class="txt" href="#profile">Choose what we send you</a>.</p>' : ''}`;
+  const todayAt=today().getTime(), yesterday=plus(today(),-1).getTime();
+  const groups=new Map<string,Notice[]>();
+  const cutoff=s.store.sample?list.slice(0,8):list;
+  for(const item of cutoff){
+    const title=item.urgent?'Needs attention':item.at>=todayAt?'Today':item.at>=yesterday?'Yesterday':full(item.at);
+    if(!groups.has(title))groups.set(title,[]);
+    groups.get(title)!.push(item);
+  }
+  const row=(n:Notice)=>`<a href="${n.href}" class="${!s.store.sample && n.at>seen?'new':''}">${badge(n.kind,'sm')}<span>${esc(n.text)}<small>${withTime(n.at)}</small></span></a>`;
+  return `<h1>Notifications</h1><p class="lead">${s.store.sample?'Recent sample activity':'About your vaults'}</p>
+    ${!s.store.sample&&list.some(n=>n.at>seen)?'<button class="pill soft" data-act="mark-read">Mark all as read</button>':''}
+    ${list.length ? [...groups].sort(([a],[b])=>Number(b==='Needs attention')-Number(a==='Needs attention')).map(([title,items])=>{
+      const deposits=items.filter(n=>n.deposit);
+      return `<h2>${esc(title)}</h2><div class="list inbox">${items.filter(n=>!n.deposit).map(row).join('')}${deposits.length>1?`<details><summary>${deposits.length} deposits</summary>${deposits.map(row).join('')}</details>`:deposits.map(row).join('')}</div>`;
+    }).join('') : '<div class="card"><h3>All quiet</h3><p>Vault updates will appear here.</p></div>'}
+    <button class="pill soft" data-act="history">See all activity</button>`;
+
 }
 
 /* Profile */
@@ -187,18 +229,18 @@ export function profile(s: Scene, me: Me | null): string {
   const row = (key: string, title: string, color: string, path: string, value = '') =>
     `<details data-panel="${key}"><summary><i style="background:${color}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg></i>${title}<small>${esc(value)}</small></summary><div class="set">`;
   const end = '</div></details>';
-  const active = s.store.vaults.filter(v => !v.closed);
+
   return `<div class="profile-menu">
-    <div class="me">${avatar('big')}<div><h1>${esc(firstName()) || 'You'}</h1><p class="lead">${s.signedIn ? 'Saved to your account' : 'Saved on this device'}</p></div></div>
+    <div class="me"><span data-profile-face>${avatar('big')}</span><div><h1>${esc(firstName()) || 'You'}</h1><span data-handle></span><p class="lead">${s.signedIn ? 'Saved to your account' : 'Saved on this device'}</p></div></div>
     <h2>Account</h2><div class="panel-group">
     ${row('edit','Edit profile','#407aff','M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0')}<label>What should we call you?<input class="type" data-pref="displayName" maxlength="40" autocomplete="given-name" value="${esc(prefs.displayName)}" placeholder="Your first name"></label>
       <div class="faces" role="group" aria-label="Your colour">${Array.from({ length: 12 }, (_, i) => `<button type="button" class="ava a${i}" data-face="${i}" aria-pressed="${i === prefs.avatar}" aria-label="Colour ${i + 1}"></button>`).join('')}</div>
       ${end}
-    ${row('wallet','Wallet','#282935','M20 8H5a2 2 0 0 1 0-4h13v4M3 6v12q0 2 2 2h15V8M20 12h-5v4h5',s.store.sample ? 'Sample' : 'Testnet')}${a ? `<p class="soft addr">${esc(a)}</p><div class="row"><button type="button" class="pill dark" data-act="money-in">Receive</button><button type="button" class="pill dark" data-act="money-out">Send</button><button type="button" class="pill soft" data-act="copy">Copy address</button><a class="pill soft" href="https://stellar.expert/explorer/testnet/account/${esc(a)}" target="_blank" rel="noopener">See it on Stellar</a>${s.key ? `<button type="button" class="pill soft" data-act="keep-copy">${s.key === 'kept' ? 'See my key again' : 'Keep a copy of my key'}</button>` : ''}<button type="button" class="pill soft" data-act="out">${s.key ? 'Leave this device' : 'Disconnect'}</button></div>` : '<p class="soft">You’re looking at sample vaults. Nothing here is real.</p><button type="button" class="pill dark" data-act="join">Join Breakday</button>'}${end}
-    <button class="chat-entry" data-act="open-chat"><span aria-hidden="true">•••</span>Friends &amp; chat <b aria-hidden="true">›</b></button>
-    ${row('friends','Vault friends','#8153ea','M13 9a4 4 0 1 1-8 0 4 4 0 1 1 8 0M2 20a7 6 0 0 1 14 0M16 5q6 4 0 8M18 15q4 1 4 5')}
-      <p class="soft">${s.store.sample ? 'These are sample vaults. Join Breakday to invite a friend when invitations are available.' : s.mail ? 'Choose a vault to invite a friend or read their notes.' : 'New invitations are unavailable right now.'} Friends can encourage you but can’t move your money.</p>
-      ${active.map(v => `<a class="pill soft" href="#vault-${v.id}">${esc(v.name)} →</a>`).join('') || '<a class="pill dark" href="#new">Create a vault</a>'}${end}</div>
+    ${row('wallet','Wallet','#282935','M20 8H5a2 2 0 0 1 0-4h13v4M3 6v12q0 2 2 2h15V8M20 12h-5v4h5',s.store.sample ? 'Sample' : 'Testnet')}${a ? `<p class="soft addr">${esc(a)}</p><div class="row"><button type="button" class="pill dark" data-act="money-in">Receive</button><button type="button" class="pill dark" data-act="money-out">Send</button><button type="button" class="pill soft" data-act="copy">Copy address</button><a class="pill soft" href="https://stellar.expert/explorer/testnet/account/${esc(a)}" target="_blank" rel="noopener">See it on Stellar</a></div>` : '<p class="soft">You’re looking at sample vaults. Nothing here is real.</p><button type="button" class="pill dark" data-act="join">Join Breakday</button>'}${end}
+    ${row('security','Account & security','#116b65','M12 2l8 3v6q0 7-8 11-8-4-8-11V5zM8 12l3 3 5-6')}
+    <h3>Wallet recovery</h3><p class="soft">${s.key?'Keep your passkey and a private backup of your key. Breakday cannot replace either.':'Use your wallet provider’s recovery process. Never share your secret key or recovery words.'}</p>
+    ${a&&s.key ? `<button class="pill soft" data-act="keep-copy">${s.key==='kept'?'See my key again':'Keep a copy of my key'}</button>`:''}
+    <a href="#friends" class="txt">Manage friends &amp; requests</a>${end}</div>
     <h2>Preferences</h2><div class="panel-group">
     ${row('goal','Monthly goal','#108767','M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0M12 12l8-8',prefs.hideBalance || !prefs.monthlyGoal ? '' : usd(BigInt(prefs.monthlyGoal)))}<label>Goal for each month, in dollars<input class="type" data-pref="monthlyGoal" inputmode="decimal" autocomplete="off" value="${prefs.monthlyGoal ? usd(BigInt(prefs.monthlyGoal)).slice(1) : ''}" placeholder="No goal"></label>${end}
     ${row('display','Display & currency','#087fc6','M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M3 12h18M12 3q-8 9 0 18 8-9 0-18',flags[prefs.currency]+' '+prefs.currency)}<label>Display balances in${select('currency', Object.entries(CURRENCIES).map(([k, t]) => [k, flags[k as Currency] + ' ' + (k === 'USD' ? 'Dollars only (USD)' : `${t} (${k})`)]), prefs.currency)}</label>${prefs.currency === 'USD' ? '' : `<p class="fine">${rateFor() ? `$1 is about ${esc(local(10_000_000n))}. ` : ''}${rateNote()} <a class="txt" href="https://www.exchangerate-api.com" target="_blank" rel="noopener">Rates By Exchange Rate API</a></p>`}
@@ -209,7 +251,9 @@ export function profile(s: Scene, me: Me | null): string {
       ${toggle('quiet', !!q, 'Quiet hours', 'We wait until they end')}${q ? `<div class="dates"><label>From${select('quietFrom', hours, String(q.from))}</label><label>Until${select('quietTo', hours, String(q.to))}</label></div>` : ''}
       ${s.canSignIn && s.mail ? `<button type="button" class="pill soft" data-act="mail">${me?.email ? 'Change or stop emails' : 'Add your email'}</button>` : ''}${end}</div>
     <h2>Privacy & support</h2><div class="panel-group">
-    ${row('privacy','Privacy & data','#62677b','M12 2l8 3v6q0 7-8 11-8-4-8-11V5zM8 12l3 3 5-6')}<p class="soft">If you join Founding 100, we keep your enrollment, referral and feedback. We keep your settings, your email, your friends’ names and emails, and their messages. Chat also stores your username, picture, friendships, messages, reactions and reports. Removing a chat clears both histories. Reported messages may remain for review. You can erase those any time. What’s on Stellar, like a vault’s name, dates and deposits, is public and stays there for good.</p><div class="row"><a class="pill soft" href="#insights">Save your history</a>${s.signedIn ? '<button type="button" class="pill soft" data-act="erase">Erase what you hold about me</button>' : '<button type="button" class="pill soft" data-act="reset">Clear settings on this device</button>'}</div>${end}
+    ${row('privacy','Privacy & data','#62677b','M12 2l8 3v6q0 7-8 11-8-4-8-11V5zM8 12l3 3 5-6')}<p class="soft">If you join Founding 100, we keep your enrollment, referral and feedback. We keep your settings, your email, your friends’ names and emails, and their messages. Chat also stores your username, picture, friendships, messages, reactions and reports. Removing a chat clears both histories. Reported messages may remain for review. You can erase those any time. What’s on Stellar, like a vault’s name, dates and deposits, is public and stays there for good.</p><div class="row"><button class="pill soft" data-act="history">Save your history</button></div><div class="danger">${s.signedIn ? '<button type="button" class="pill soft" data-act="erase">Erase what you hold about me</button>' : '<button type="button" class="pill soft" data-act="reset">Clear settings on this device</button>'}</div>${end}
     ${row('help','Help & support','#e47c19','M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M9 9a3 3 0 1 1 4 3l-1 1v1M12 17v.1')}<div class="row"><button type="button" class="pill soft" data-act="tour">How it works</button><a class="pill soft" href="mailto:hello@usedaybreak.org">Write to us</a></div><p class="soft">Never send anyone your wallet’s secret words, including us.</p>${end}</div>
-    <a class="found-link" href="#founding">Founding 100 · Challenge & feedback →</a>${appCard()}</div>`;
+    <p class="fine">Breakday · v0.1.0 · Stellar Testnet<br>Practice funds only. On-chain records are public and permanent. <a class="txt" href="mailto:hello@usedaybreak.org?subject=Privacy">Privacy questions</a></p>
+    ${a ? `<button class="pill soft full" data-act="out">${s.key?'Leave this device':'Disconnect'}</button>`:''}
+    <a class="found-link"  href="#founding">Founding 100 · Challenge & feedback →</a>${appCard()}</div>`;
 }

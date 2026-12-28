@@ -153,6 +153,7 @@ test('a device that says no is told how to change its mind', async ({ page }) =>
   await service(page);
   await page.goto('/#profile');
   await real(page);
+  await page.locator('[data-panel=alerts] summary').click();
   await page.getByRole('button', { name: 'Turn on' }).click();
   await expect(page.locator('#v-profile')).toContainText('You’ve blocked them');
   expect(body('PUT /devices')).toBeUndefined();

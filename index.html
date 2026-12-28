@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Breakday: savings locked until the day you choose</title>
-<meta name="description" content="Save for rent or tuition. Choose a two-day pause before early withdrawal so you have time to change your mind. Running on the Stellar test network.">
+<meta name="description" content="Pick a goal, a date and a rule for early withdrawals. Try it free with test money. Running on the Stellar test network.">
 <meta name="theme-color" content="#000000">
 <link rel="icon" href="/icon.svg?v=2" type="image/svg+xml">
 <link rel="manifest" href="/manifest.webmanifest">
@@ -15,7 +15,7 @@
 <header class="bar" id="bar">
   <a class="logo" href="#home"><img src="/icon.svg?v=2" width="32" height="32" alt="">Breakday</a>
   <span class="chip" id="chip">Testnet</span>
-  <nav aria-label="Main"><a id="nav-how" href="#plan">Plan it</a><a id="nav-vaults" data-tab="vaults" href="#vaults">Your vaults</a><a id="nav-insights" data-tab="insights" href="#insights">Insights</a><a id="nav-bell" data-tab="notices" class="bell" href="#notices" aria-label="Notices"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 2h-15zM10 21h4"/></svg><i hidden></i></a><a id="nav-me" data-tab="profile" href="#profile" aria-label="Your profile"></a><a class="pill" id="nav-go" href="#new">Start saving</a><button class="pill" id="nav-wallet" type="button"></button></nav>
+  <nav aria-label="Main"><a id="nav-how" href="#plan">Plan it</a><a id="nav-vaults" data-tab="vaults" href="#vaults">Your vaults</a><a id="nav-insights" data-tab="insights" href="#insights">Insights</a><a id="nav-friends" href="#friends" data-tab="friends">Friends<i hidden></i></a><a id="nav-bell" data-tab="notices" class="bell" href="#notices" aria-label="Notices"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 2h-15zM10 21h4"/></svg><i hidden></i></a><a id="nav-me" data-tab="profile" href="#profile" aria-label="Your profile"></a><a class="pill" id="nav-go" href="#new">Start saving</a><button class="pill" id="nav-wallet" type="button"></button></nav>
 </header>
 
 <main>
@@ -25,7 +25,7 @@
     <div class="sky" id="sky-home">
       <canvas id="main-sky" aria-hidden="true"></canvas>
       <div class="core" id="core" aria-hidden="true"><b></b><span></span></div>
-      <div class="act hero" data-act="0"><a href="#founding" class="fd-label">Join the Founding 100 →</a><h1>Locked until<br>the day.</h1><p>Save for rent or tuition. Choose a two-day pause before early withdrawal so you have time to change your mind.</p><div class="row"><a class="pill white big" href="#new">Start saving</a><a class="pill glass big" href="#vaults" data-demo>Try demo</a></div></div>
+      <div class="act hero" data-act="0"><h1>Save today.<br>Unlock on your day.</h1><p>Pick a goal, a date and a rule for early withdrawals. Try it free with test money.</p><div class="row"><a class="pill white big" href="#new">Start saving</a><a class="pill glass big" href="#vaults" data-demo>Explore demo</a></div><a href="#founding" class="fd-label">Try the 7-day challenge →</a></div>
       <div class="act" data-act="1"><h2>Choose the day.</h2><p>Every mark around the light is a day. Pick the one you’re waiting for.</p></div>
       <div class="act" data-act="2"><h2>Feed the light.</h2><p>Add a little whenever you have it. The more you put away, the brighter it burns.</p></div>
       <div class="act" data-act="3"><h2>Then it shuts.</h2><p>We can’t open it. If you need it sooner, you ask, wait two days, and it’s yours.</p></div>
@@ -68,16 +68,18 @@
 <section class="view solo" id="v-wrapped" hidden><div class="stage" id="sky-wrapped"><div class="bars" id="wrap-bars"></div><div class="mid story" id="wrap-mid" aria-live="polite"></div><button type="button" class="turn left" data-story="-1" aria-label="Back"></button><button type="button" class="turn right" data-story="1" aria-label="Next"></button><div class="low" id="wrap-low"></div></div></section>
 <section class="view app narrow" id="v-notices" hidden></section>
 <section class="view app" id="v-founding" hidden></section>
+<section class="view app narrow" id="v-friends" hidden></section>
+<section class="view app" id="v-explore" hidden></section>
 <section class="view app" id="v-profile" hidden></section>
 <section class="view duo" id="v-vault" hidden><div class="stage" id="sky-vault"><div class="mid" id="vault-mid"></div><div class="low" id="vault-low"></div></div><div class="cards" id="vault-side"></div></section>
 <section class="view solo" id="v-new" hidden><div class="stage" id="sky-new"><div class="mid" id="new-mid"></div><div class="low" id="new-low"></div></div></section>
 <section class="view solo" id="v-friend" hidden><div class="stage" id="sky-friend"><div class="mid" id="friend-mid"></div><div class="low" id="friend-low"></div></div></section>
 </main>
 <nav class="tabs" id="tabs" aria-label="Go to" hidden>
-  <a href="#vaults" data-tab="vaults"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="12" r="3.500"/></svg>Vaults</a>
+  <a href="#vaults" data-tab="vaults"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="12" r="3.500"/></svg>Home</a>
   <a href="#insights" data-tab="insights"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-6M12 20V5M19 20v-9"/></svg>Insights</a>
-  <button type="button" data-act="quick" aria-label="Add money"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.500v13M5.500 12h13"/></svg></button>
-  <a href="#notices" data-tab="notices" class="bell"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 2h-15zM10 21h4"/></svg><i hidden></i>Notices</a>
+  <button type="button" data-act="actions" aria-label="Quick actions"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.500v13M5.500 12h13"/></svg></button>
+  <a href="#friends" data-tab="friends"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M2 20a7 6 0 0 1 14 0M16 4q6 4 0 8M18 14q4 1 4 6"/></svg><i hidden></i>Friends</a>
   <a href="#profile" data-tab="profile"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.500" r="4"/><path d="M4.500 20.500c.8-4 3.700-6 7.500-6s6.700 2 7.500 6"/></svg>Profile</a>
 </nav>
 <dialog id="sheet"></dialog>

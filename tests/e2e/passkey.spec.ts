@@ -24,7 +24,7 @@ test.beforeEach(async ({ page }) => {
 async function join(page: Page) {
   await page.goto('/#vaults');
   await page.locator('#nav-wallet').click();
-  await page.locator('#sheet').getByRole('button', { name: 'Join', exact: true }).click();
+  await page.locator('#sheet').getByRole('button', { name: 'Continue with a passkey', exact: true }).click();
   await page.locator('#sheet').getByRole('button', { name: 'Unlock it' }).click();
   await expect(page.locator('#v-vaults')).toContainText('Nothing locked yet.');
 }
@@ -56,7 +56,7 @@ test('the key is shown only to its owner, and really is the key', async ({ page 
   const { cdp, authenticatorId } = await phone(page);
   await join(page);
   await page.goto('/#profile');
-  await page.locator('[data-panel=wallet] summary').click();
+  await page.locator('[data-panel=security] summary').click();
   await page.getByRole('button', { name: 'Keep a copy of my key' }).click();
   const sheet = page.locator('#sheet');
   await expect(sheet).toContainText('Anyone who has the copy can take your money');
@@ -104,7 +104,7 @@ test('a phone that can’t do it says so, and still offers the other ways', asyn
   await phone(page, false);
   await page.goto('/#vaults');
   await page.locator('#nav-wallet').click();
-  await page.locator('#sheet').getByRole('button', { name: 'Join', exact: true }).click();
+  await page.locator('#sheet').getByRole('button', { name: 'Continue with a passkey', exact: true }).click();
   await expect(page.locator('#toast')).toContainText('can’t keep this kind of key yet');
   expect(await saved(page)).toBeNull();
   await page.locator('#nav-wallet').click();

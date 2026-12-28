@@ -1,4 +1,4 @@
-import { openChat } from "./chat";
+import { clearSocial, updateSocial, openChat } from "./chat";
 import { deck, mountDeck } from './deck';
 import { drawer, receipt, transferButtons } from './transfers';
 import { access, snapshot, converted, equivalent, decimal, readMinor, type Code, type Direction } from './exchange';
@@ -23,7 +23,7 @@ import { BASE, hang, lead, lens, nudge, now, repaint, startLight, want, type Loo
 import { dollars, parseUsd, perWeek, units, usd } from './money';
 import { flags, currencyButtonLabel, applyTheme, clean, forgetPrefs, onChange, prefs, setPrefs, type Prefs } from './prefs';
 import { SampleStore } from './sample';
-import { avatar, dashboard, eye, firstName, inbox, insights, notices, plots, profile, standing, window as dates, type Letter, type Range, type Scene } from './screens';
+import { explore, friendsPage, avatar, dashboard, eye, firstName, inbox, insights, notices, plots, profile, standing, window as dates, type Letter, type Range, type Scene } from './screens';
 import { between, deposits, growth, sum, opensAt, type Filter, type Moment as Happened, type Sort } from './stats';
 import { addPage, addedCard, brief, giftForm, giftPage, giftsPage, isAddress, OCCASIONS, outCard, ruleStep, sooner, ways, type Added, type Card, type CardText, type GiftView, type Occasion, type Pot, type PotView } from './gifts';
 import { canAsk, MIN_GIFT, RULES, STRICT_DAYS, takeable } from './rules';
@@ -127,7 +127,7 @@ const nameOf = (id: number) => store.vaults.find(v => v.id === id)?.name;
 /** The first question is how someone wants to join. Most people never need to know what a wallet app is. */
 async function join(): Promise<boolean> {
   if (!(await canPasskey())) return joinWithApp();
-  const choice = await ask(`<h2>Join Breakday</h2><p>No app and no password. To move your money, you ${await unlockWord()}.</p><div class="st"><button class="pill dark big full" data-x="new" autofocus>Join</button><button class="pill soft big full" data-x="back">I’ve joined before</button><button class="pill soft big full" data-x="app">Use a wallet app</button><button class="pill soft big full" data-x="sample">Just look around</button></div><small>Only you hold the key. We can’t see it, move your money, or reset it for you. Test money only.</small>`);
+  const choice = await ask(`<h2>Welcome to Breakday</h2><p>Practice with test money. Your passkey opens your wallet. To move your money, you ${await unlockWord()}.</p><div class="st"><button class="pill dark big full" data-x="new" autofocus>Continue with a passkey</button><button class="pill soft big full" data-x="back">I’ve joined before</button><button class="pill soft big full" data-x="app">Use a wallet app</button><button class="pill soft big full" data-x="sample">Just look around</button></div><small>Keep your passkey and a backup. Breakday cannot reset a lost key.</small>`);
   if (choice === 'sample') { location.hash = '#vaults'; return false; }
   if (choice === 'app') return joinWithApp();
   if (choice !== 'new' && choice !== 'back') return false;
@@ -169,7 +169,7 @@ async function settle(w: Wallet): Promise<boolean> {
 }
 async function joinWithApp(): Promise<boolean> {
   const varial = await findVarial(), lost = elsewhere() && !location.hostname.endsWith('.0.0.1');
-  const choice = await ask(`<h2>Use a wallet app</h2><p>Your wallet holds your money and approves every step. We never see its secret key.</p><div class="st">
+  const choice = await ask(`<h2>Use a wallet app</h2><p>Connect an existing test wallet to approve deposits and withdrawals. You can also explore without an account.</p><div class="st">
     ${varial ? '<button class="pill dark big full" data-x="varial">Varial</button>' : ''}<button class="pill ${varial ? 'soft' : 'dark'} big full" data-x="albedo">Albedo, works in any browser</button>
     <button class="pill soft big full" data-x="sample">Just look around</button></div><small>${lost ? 'To join with your face or fingerprint instead, open <a class="txt" href="https://usedaybreak.org">usedaybreak.org</a>. ' : ''}${varial ? '' : 'Use Freighter? It’s called Varial now. <a class="txt" href="https://varialwallet.com" target="_blank" rel="noopener">Get it here</a>, then refresh. '}Test money only. Never use a wallet that holds real money you can’t lose.</small>`);
   if (choice === 'sample') { location.hash = '#vaults'; return false; }
@@ -189,13 +189,15 @@ async function ready(): Promise<boolean> {
   bar();
   return r.ok;
 }
-const HOME: Record<string, string> = { vault: 'vaults', coach: 'vaults', ideas: 'vaults', groups: 'vaults', group: 'vaults', gifts: 'vaults' };
+const HOME: Record<string, string> = { explore:'vaults', notices:'vaults', vault: 'vaults', coach: 'vaults', ideas: 'vaults', groups: 'vaults', group: 'vaults', gifts: 'vaults' };
 function bar(): void {
-  $('#nav-wallet').textContent = store.sample ? 'Join' : loaded ? balance(store.wallet) : '…';
+  const label = store.sample ? 'Join' : loaded ? balance(store.wallet) : '…';
+  $('#nav-wallet').textContent = label.length > (innerWidth < 380 ? 6 : 10) ? 'Wallet' : label;
   $('#nav-wallet').setAttribute('aria-label', store.sample ? 'Join Breakday' : 'Your wallet');
   $('#chip').textContent = store.sample && view !== 'home' && view !== 'founding' && view !== 'friend' && !(view === 'new' && draft.live) ? 'Sample' : 'Testnet';
   $('#nav-me').innerHTML = avatar('sm');
-  const news = loaded && view !== 'home' ? notices(scene(), letters).filter(n => n.at > prefs.noticesSeenAt * 1000).length : 0;
+  if(desk==='in' && store.address)updateSocial(store.address);
+  const news = loaded && !store.sample && view !== 'home' ? notices(scene(), letters).filter(n => n.at > prefs.noticesSeenAt * 1000).length : 0;
   for (const dot of document.querySelectorAll<HTMLElement>('.bell i')) { dot.hidden = !news; dot.textContent = news > 9 ? '9+' : String(news); }
   // A page inside a section keeps that section selected, so people always know where they are.
   const home = HOME[view] ?? view;
@@ -246,7 +248,7 @@ async function recall(): Promise<void> {
     void celebrate();
   } catch { /* what we had stays on screen */ }
 }
-function forget(to: Desk): void { groups = null; pots = []; added = []; cards = []; activity = null; letters = []; plans = []; skips = []; onChange(null); me = null; friends = new Map(); extras.clear(); desk = serviceOn ? to : 'off'; }
+function forget(to: Desk): void { clearSocial(); groups = null; pots = []; added = []; cards = []; activity = null; letters = []; plans = []; skips = []; onChange(null); me = null; friends = new Map(); extras.clear(); desk = serviceOn ? to : 'off'; }
 /** Shows new answers, unless someone is in the middle of typing or holding. */
 const redrawNow = () => { if (view === 'vault' && loaded && !busy && document.activeElement?.id !== 'v-amt') vault(); else refreshView(); };
 const redraw = () => { afterPress(redrawNow); };
@@ -265,6 +267,8 @@ function refreshView(): void {
   if (view === 'friend' && link?.kind === 'join') guest();
   if (view === 'wrapped') tell();
   if (view === 'notices') $('#v-notices').innerHTML = inbox(notices(scene(), letters), scene());
+  if (view === 'friends') { $('#v-friends').innerHTML = friendsPage(scene()); if(desk==='in' && store.address)updateSocial(store.address); }
+  if (view === 'explore') $('#v-explore').innerHTML = explore(scene());
   if (view === 'profile') renderProfile();
 }
 /** Sees whether this wallet is already signed in, without asking for anything. */
@@ -447,17 +451,21 @@ $('#v-vaults').addEventListener('change', e => { const f = e.target as HTMLSelec
 
 /* Insights */
 let range: Range = '90', custom: [number, number] = [plus(today(), -30).getTime(), today().getTime()], page = 1;
+let insightTab='Overview';
 function showInsights(): void {
   const el = $('#v-insights'), s = scene();
   if (!loaded) { el.innerHTML = failed ? RETRY : WAIT; return; }
-  inPlace(el, insights(s, range, custom, page));
+  inPlace(el, insights(s, range, custom, page, insightTab));
   const [from, to] = dates(range, custom, s.moments ?? []);
-  for (const plot of el.querySelectorAll<HTMLElement>('[data-plot]')) {
+  for (const plot of el.querySelectorAll<HTMLElement>('.insight-part:not([hidden]) [data-plot]')) {
     const p = plots(s, from, Math.min(to, Date.now()));
     if (plot.dataset.plot === 'growth') line(plot, p.growth, balance, prefs.hideBalance); else bars(plot, p.bars, balance, prefs.hideBalance);
   }
 }
-$('#v-insights').addEventListener('click', e => { if ((e.target as Element).closest('[data-retry]')) void load(); });
+$('#v-insights').addEventListener('click', e => {
+  const t=(e.target as Element).closest<HTMLElement>('[data-insight]')?.dataset.insight;
+  if(t){insightTab=t; showInsights(); $('#v-insights [data-insight][aria-pressed=true]').focus({preventScroll:true});return}
+  if ((e.target as Element).closest('[data-retry]')) void load(); });
 $('#v-insights').addEventListener('change', e => {
   const f = e.target as HTMLInputElement, day = fromIso(f.value)?.getTime();
   if (!day) return;
@@ -471,6 +479,7 @@ function renderProfile(): void {
   const root = $('#v-profile');
   const opened = new Set(Array.from(root.querySelectorAll<HTMLDetailsElement>('details[open]'), el => el.dataset.panel));
   root.innerHTML = profile(scene(), me);
+  if(desk==='in' && store.address)updateSocial(store.address);
   root.querySelectorAll<HTMLDetailsElement>('details').forEach(el => { el.open = opened.has(el.dataset.panel); });
 }
 $('#v-profile').addEventListener('change', e => {
@@ -955,8 +964,8 @@ startDevice({
 const TOUR: [string, string][] = [
   ['Pick something worth waiting for', 'Rent, school fees, December. Give it a goal and the day it should open.'],
   ['Feed it a little', 'Put in what you can, when you can. The light gets brighter as you get closer.'],
-  ['It stays shut', 'Nobody can open it before the day, and that includes us. The lock is a small program on Stellar.'],
-  ['You’re never stuck', 'If life happens, ask to open it early. You wait two days, and you can change your mind until then. There’s no fee.'],
+  ['Choose a withdrawal rule', 'Decide how much access you need before your date. You cannot change this rule after locking.'],
+  ['Check before locking', 'A two-day wait lets you cancel an early request. A strict lock allows no early withdrawals, even in an emergency.'],
 ];
 async function tour(): Promise<void> {
   setPrefs({ toured: true });
@@ -1009,11 +1018,35 @@ async function transfer(direction: Direction) {
   if (result.ok && location.hash === pageAtStart) await receipt(order, result.value, source.sample);
 }
 
+async function actionMenu(kind:string) {
+  const previous=location.hash, source=store;
+  const menu=kind==='actions' ? [['new','Create a vault'],['add','Add money'],['gifts','Give a gift'],['groups','Savings groups'],['skip','I didn’t spend it'],['explore','Explore all tools']] :
+    kind==='add-menu' ? [['quick','Save from my wallet'],['deposit','Simulate a bank or mobile deposit'],['receive','Receive into my wallet'],['new','Create a vault']] :
+    [['send','Send'],['receive','Receive']];
+  const title=kind==='actions'?'Quick actions':kind==='add-menu'?'Add money':'Transfer';
+  const action=await ask(`<h2>${title}</h2><p>${store.sample?'Sample only. No real money moves.':'Test USDC only. No bank payments.'}</p>
+    <div class="st">${menu.map(([key,label],i)=>`<button class="pill ${i?'soft':'dark'} full big" data-x="${key}">${label}</button>`).join('')}
+    <button class="pill soft full" data-x="cancel">Cancel</button></div>`);
+  if(previous!==location.hash || source!==store)return;
+  if(action==='quick')return quick();
+  if(action==='deposit')return transfer('deposit');
+  if(action==='receive')return moneyIn();
+  if(action==='send')return moneyOut();
+  if(action==='skip')return quick({skip:true});
+  if(action==='add')return actionMenu('add-menu');
+  if(action && ['new','gifts','groups','explore'].includes(action)) location.hash='#'+action;
+}
 /* Buttons that can be on any page */
 document.addEventListener('click', async e => {
   const b = (e.target as Element).closest<HTMLElement>('[data-act],[data-filter],[data-range],[data-archive],[data-face],[data-turn],[data-idea],[data-way],[data-again],[data-cheer],[data-kick],[data-copy],[data-send],[data-card],[data-back]');
   if (!b || busy || b.closest('#film')) return;
   const { act, filter: f, range: r, archive, face } = b.dataset;
+  if(act && ['actions','add-menu','transfer-menu'].includes(act))return actionMenu(act);
+  if(act==='history'){insightTab='Activity';location.hash='#insights';return}
+  if(act==='mark-read'){
+    setPrefs({noticesSeenAt:Math.floor(Date.now()/1000)});
+    refreshView(); say('All caught up'); return;
+  }
   if (act === "open-chat") { if (!wallet) return say("Join Breakday to use chat."); if (await signIn()) openChat(); return; }
   if (f) { filter = f as Filter; list(); $(`#v-vaults [data-filter="${f}"]`).focus({ preventScroll: true }); }
   if (r) { range = r as Range; page = 1; showInsights(); $(`#v-insights [data-range="${r}"]`).focus({ preventScroll: true }); }
@@ -1078,7 +1111,7 @@ let amount = units(5), typed = '';
 let room = { R: 0.3, cy: 0.1 };
 const spot = () => room;
 function fit(stage: HTMLElement, low: HTMLElement, mid: HTMLElement, most: number, least: number): void {
-  const above = $('#bar').getBoundingClientRect().bottom, words = low.offsetHeight;
+  const above = $('#bar').offsetTop + $('#bar').offsetHeight, words = low.offsetHeight;
   stage.style.minHeight = `${Math.ceil(above + words + least * 2.8)}px`;
   const box = stage.getBoundingClientRect(), small = Math.min(box.width, box.height), space = box.height - words - above, r = Math.min(most, space / 2.8);
   room = { R: r / small, cy: (box.height / 2 - above - space / 2) / small };
@@ -1108,16 +1141,17 @@ function vault(): void {
     return;
   }
   mid.innerHTML = `<b>${balance(v.saved)}</b><span>${day ? 'The day has come' : `opens ${untilText(opensAt(v))}`}</span>`;
-  low.innerHTML = day ? '<button class="hold" id="open-it" type="button"><i></i><span>Hold to open</span></button>' : '';
+  low.innerHTML = day ? '<button class="hold" id="open-it" type="button"><i></i><span>Hold or tap to open</span></button>' : '';
   fitVault();
   lead(pose(v), 5);
   const f = share(v) * 100;
-  const head = `<div class="card"><div class="top"><h1>${esc(v.name)}</h1>${eye()}</div>${badge(v.kind, 'lg')}<div class="prog" role="img" aria-label="${Math.floor(f)}% saved"><i style="width:${f}%;--w:${1e4 / Math.max(f, 1)}%"></i></div><p class="soft">${left(v) ? `${balance(left(v))} to go, out of ${balance(v.target)}` : `You reached ${balance(v.target)}`}${referenceAmount(v.saved) ? `<br>${balance(v.saved)} is ${referenceAmount(v.saved)}` : ''}</p>${standing(v, day)}</div>`;
+  const head = `<div class="card"><div class="top"><h1>${esc(v.name)}</h1>${eye()}</div>${badge(v.kind, 'lg')}<div class="prog" role="img" aria-label="${Math.floor(f)}% saved"><i style="width:${f}%;--w:${1e4 / Math.max(f, 1)}%"></i></div><p class="soft">${Math.floor(f)}% saved · ${full(opensAt(v))}<br>${left(v) ? `${balance(left(v))} to go, out of ${balance(v.target)}` : `You reached ${balance(v.target)}`}${referenceAmount(v.saved) ? `<br>${balance(v.saved)} is ${referenceAmount(v.saved)}` : ''}</p>${standing(v, day)}</div>`;
   const short = amount > store.wallet;
-  const add = `<div class="card"><h3>Add money</h3><div class="amts" role="group" aria-label="How much to add">${PRESETS.map(a => `<button type="button" data-amt="${a}" aria-pressed="${!typed && units(a) === amount}">$${a}</button>`).join('')}</div><input class="type" id="v-amt" inputmode="decimal" autocomplete="off" aria-label="Or type an amount in dollars" placeholder="Or type an amount" value="${esc(typed)}"><button class="pill dark big full" data-do="add" ${short ? 'disabled' : ''}>${addText()}</button>${store.sample ? '' : '<button type="button" class="quiet more" data-act="money-in">Put money in your wallet</button>'}</div>`;
+  const add = `<div class="card"><h3>Quick add from wallet</h3><div class="amts" role="group" aria-label="How much to add">${PRESETS.map(a => `<button type="button" data-amt="${a}" aria-pressed="${!typed && units(a) === amount}">$${a}</button>`).join('')}</div><input class="type" id="v-amt" inputmode="decimal" autocomplete="off" aria-label="Or type an amount in dollars" placeholder="Or type an amount" value="${esc(typed)}"><button class="pill dark big full" data-do="add" ${short ? 'disabled' : ''}>${addText()}</button>${store.sample ? '' : '<button type="button" class="quiet more" data-act="money-in">Put money in your wallet</button>'}</div>`;
   const early = v.earlyAt && !day ? `<div class="card"><h3>Opens early, ${esc(withTime(v.earlyAt))}</h3><p class="soft">You can still change your mind.</p><button class="pill dark" style="margin-top:14px" data-do="undo">Keep it shut</button></div>` : '';
-  side.innerHTML = head + transferButtons(!day && !v.earlyAt) + (serviceOn && !store.sample ? '<a class="pill soft full" href="#founding">Founding 100 · Progress & feedback</a>' : '') + (day ? `<div class="card"><h3>${v.earlyAt && v.openAt > Date.now() ? 'Your wait is over' : 'You made it'}</h3><p class="soft">Press and hold “Hold to open”. All ${shown(v.saved)} goes straight to your wallet.</p></div>` : early + add + planOf(v) + outCard(v) + addedCard(v, pots.find(p => p.vaultId === v.id), added, store.sample || v.id >= SECOND) + friendCard(v) + facts(v)) + log(v)
-    + (day || v.earlyAt || !canAsk(v) ? '' : '<button class="pill soft big full" data-do="early" style="background:var(--card)">Ask to open it early</button>')
+  const accessLink=day||v.earlyAt||!canAsk(v)?'':'<button class="pill soft full" data-do="early">Ask to open it early</button>';
+  const options=`<div class="card vault-actions"><h3>${RULES[v.rule].name}</h3><p class="soft">${day?'Your full balance is ready.':v.rule==='emergency' && v.shareUsed?'You used your emergency withdrawal. You can still ask to open the vault after a two-day wait.':esc(RULES[v.rule].long(v.percent))}</p>${transferButtons(!day && !v.earlyAt)}${accessLink}</div>`;
+  side.innerHTML = head + early + options + (serviceOn && !store.sample ? '<a class="pill soft full" href="#founding">Founding 100 · Progress & feedback</a>' : '') + (day ? `<div class="card"><h3>${v.earlyAt && v.openAt > Date.now() ? 'Your wait is over' : 'You made it'}</h3><p class="soft">Hold to open, or tap and confirm. All ${shown(v.saved)} goes straight to your wallet.</p></div>` : outCard(v) + add + planOf(v) + addedCard(v, pots.find(p => p.vaultId === v.id), added, store.sample || v.id >= SECOND) + friendCard(v) + facts(v)) + log(v)
     + (store.sample && !day ? `<p class="demo">Only in the sample: <button data-do="skip">${v.earlyAt ? 'skip the two days' : 'skip to the day'}</button></p>` : '');
   if (day) hold($('#open-it'), p => {
     nudge({ blade: Math.min(1, p * 4), iris: p * 0.42, flare: 0.8 + p * 0.4, glow: look(v).glow + p * 0.6, R: pose(v).R * (1 + p * 0.12) }, 14);
@@ -1278,17 +1312,18 @@ function start(focus?: string): void {
   const naming = s === 'kind' && focus === '#d-name';
   const picking = s === 'kind' && !naming;
   low.classList.toggle('picking', picking);
+  const fields:Record<string,Step>={'For':'kind','Goal':'target','Opens':'date','Goes in now':'first','Need it sooner?':'rule','Friend':'friend'};
   const [question, body] = {
-    kind: () => picking ? ['What’s it for?', deck(KINDS)] : ['Name your goal', `<input type="text" id="d-name" aria-label="Give it a name" maxlength="20" placeholder="Give it a name" autocomplete="off" value="${esc(d.name)}"><p>Names on Stellar are public, so leave out anything private.</p>`],
+    kind: () => picking ? ['What’s it for?', deck(KINDS)] : ['Name your goal', `<input type="text" id="d-name" aria-label="Give it a name" maxlength="20" placeholder="Give it a name" autocomplete="off" value="${esc(d.name)}"><div class="quick">${['Travel','Business','Emergency'].map(n=>`<button data-suggest="${n}">${n}</button>`).join('')}</div><p>Choose a name or type your own. Names on Stellar are public.</p>`],
     target: () => ['How much do you need?', `<input type="range" id="d-target" aria-label="How much you need, in dollars" min="10" max="2000" step="10" value="${dollars(d.target)}">${typeRow('goal', d.target)}<p>This is your goal, not a rule. You save in USDC, a digital dollar${local(d.target) ? `, so the ${prefs.currency} amount can change` : ''}.</p>`],
-    date: () => ['When should it open?', `<div class="quick">${([[30, '1 month'], [91, '3 months'], [182, '6 months'], [365, '1 year']] as const).map(([n, t]) => `<button type="button" data-gap="${n}" ${pressed(n === daysAway())}>${t}</button>`).join('')}</div><input type="date" id="d-open" aria-label="Or type the date" min="${iso(plus(today(), 1))}" max="${iso(plus(today(), 5 * 365 - 1))}" value="${iso(d.open)}"><p id="d-week"></p>`],
+    date: () => ['When should it open?', `<div class="quick">${([[30, '1 month'], [91, '3 months'], [182, '6 months'], [365, '1 year']] as const).map(([n, t]) => `<button type="button" data-gap="${n}" ${pressed(n === daysAway())}>${t}</button>`).join('')}</div><label class="date-label">Choose a date<input type="date" id="d-open" aria-label="Or type the date" min="${iso(plus(today(), 1))}" max="${iso(plus(today(), 5 * 365 - 1))}" value="${iso(d.open)}"></label><p id="d-week"></p>`],
     rule: () => ['What if you need it sooner?', ruleStep(d.rule, d.percent, daysAway())],
     friend: () => ['Who’s your one friend?', `<input type="text" id="d-friend" aria-label="Your friend’s first name" placeholder="Their first name" maxlength="14" autocomplete="off" value="${esc(d.friend)}"><p>They’ll only hear from us if you ask to open it early. They can never touch the money.${mailOn ? '' : ' This part is coming soon.'}</p>`],
     first: () => ['How much goes in first?', `<div class="quick">${PRESETS.map(a => `<button type="button" data-first="${a}" ${pressed(units(a) === d.first)}>$${a}</button>`).join('')}</div>${firstInput(d.first)}`],
-    lock: () => ['Check it, then shut it', `<dl class="check">${([['For', esc(draftName())], ['Goal', usd(d.target)], ['Opens', full(d.open)], ['Goes in now', `${usd(d.first)}${firstCode === 'USD' ? '' : ` ≈ ${firstCode} ${decimal(equivalent(d.first,firstRate))}`}`], ...(d.plan ? [['Your plan', `${usd(d.plan.amount)} ${everyText(d.plan)}${d.plan.step ? `, growing by ${usd(d.plan.step)}` : ''}`]] as const : []), ['Need it sooner?', sooner(d.rule, d.percent)], ['Breakday’s fee', 'None']] as const).map(([t, x]) => `<div><dt>${t}</dt><dd>${x}</dd></div>`).join('')}</dl>${d.rule === 'strict' ? `<label class="sure"><input type="checkbox" id="d-sure" ${d.sure ? 'checked' : ''}><span>I understand that nothing can come out before ${full(d.open)}, even in an emergency.</span></label>` : ''}<p>You can’t change the date or the kind of lock after this, and nobody can open it for you. The name, dates and amounts are public on Stellar. It’s test money.</p>${{ wallet: '<p class="soon">Your plan is saved. Joining takes a minute.</p>', money: `<p class="soon">Your wallet needs ${usd(d.first)} of test USDC first.</p>`, none: '' }[missing() ?? 'none']}`],
+    lock: () => ['Review your vault', `<dl class="check">${([['For', esc(draftName())], ['Goal', usd(d.target)], ['Opens', full(d.open)], ['Goes in now', `${usd(d.first)}${firstCode === 'USD' ? '' : ` ≈ ${firstCode} ${decimal(equivalent(d.first,firstRate))}`}`], ...(d.plan ? [['Your plan', `${usd(d.plan.amount)} ${everyText(d.plan)}${d.plan.step ? `, growing by ${usd(d.plan.step)}` : ''}`]] as const : []), ...(all.includes('friend') ? [['Friend',esc(d.friend.trim() || 'None')]] as const : []), ['Need it sooner?', sooner(d.rule, d.percent)], ['Breakday’s fee', 'None']] as const).map(([t, x]) => `<div><dt>${fields[t]?`<button data-edit="${fields[t]}" aria-label="Edit ${t}">${t}</button>`:t}</dt><dd>${x}</dd></div>`).join('')}</dl>${d.rule === 'strict' ? `<label class="sure"><input type="checkbox" id="d-sure" ${d.sure ? 'checked' : ''}><span>I understand that nothing can come out before ${full(d.open)}, even in an emergency.</span></label>` : ''}<p>The date and withdrawal rule cannot be changed. Test money only. Vault names, dates and amounts are public on Stellar.</p>${{ wallet: '<p class="soon">Your plan is saved. Joining takes a minute.</p>', money: `<p class="soon">Your wallet needs ${usd(d.first)} of test USDC first.</p>`, none: '' }[missing() ?? 'none']}`],
   }[s]() as [string, string];
-  const need = missing(), next = s === 'lock' && need ? `<button type="button" class="pill white big" data-do="get">${need === 'wallet' ? 'Join to lock it' : 'Get test money'}</button>` : s === 'lock' ? `<button class="hold" id="shut-it" type="button" ${d.rule === 'strict' && !d.sure ? 'disabled' : ''}><i></i><span>Hold to lock</span></button>` : `<button type="button" class="pill white big" data-do="next" ${s === 'kind' && !draftName() ? 'disabled' : ''}>${s === 'friend' && !d.friend.trim() ? 'Skip for now' : 'Next'}</button>`;
-  low.innerHTML = `<h1 tabindex="-1">${question}</h1>${body}${picking ? '' : `<div class="nav2">${at || naming ? '<button type="button" class="pill glass big" data-do="back">Back</button>' : ''}${next}</div>`}<div class="steps" role="img" aria-label="Step ${at + 1} of ${all.length}">${all.map((_, i) => `<i class="${i <= at ? 'on' : ''}"></i>`).join('')}</div>`;
+  const need = missing(), next = s === 'lock' && need ? `<button type="button" class="pill white big" data-do="get">${need === 'wallet' ? 'Join to lock it' : 'Get test money'}</button>` : s === 'lock' ? `<button class="hold" id="shut-it" type="button" ${d.rule === 'strict' && !d.sure ? 'disabled' : ''}><i></i><span>Hold or tap to lock</span></button>` : `<button type="button" class="pill white big" data-do="next" ${s === 'kind' && !draftName() ? 'disabled' : ''}>${s === 'friend' && !d.friend.trim() ? 'Skip for now' : 'Next'}</button>`;
+  low.innerHTML = `<h1 tabindex="-1">${question}</h1>${body}${picking ? '' : `<div class="nav2">${at || naming ? '<button type="button" class="pill glass big" data-do="back">Back</button>' : ''}${next}</div>`}<div class="steps">Step ${at+1} of ${all.length}</div>`;
   if (picking) mountDeck(low, d.kind, k => {
     if (d !== draft || step() !== 'kind' || busy) return;
     d.kind = k;
@@ -1320,7 +1355,7 @@ function firstInput(sum: bigint) {
   const label = firstCode === 'USD' ? 'dollars' : firstCode;
   return `<div class="exact"><input type="text" id="d-first" inputmode="decimal" autocomplete="off" aria-label="Or type the amount in ${label}" value="${decimal(equivalent(sum, firstRate))}">
     <select id="first-code" aria-label="Deposit currency">${(['USD','NGN','GHS'] as const).map(c => `<option value="${c}" ${c === firstCode ? 'selected' : ''}>${flags[c]} ${c}</option>`).join('')}</select></div>
-    <p>Simulated · 1 test USDC ≈ ${firstRate.label} ${firstCode}${firstRate.fallback ? ' (example rate)' : firstCode === 'USD' ? '' : ' · <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer">ExchangeRate-API</a>'}. No bank payment.</p>`;
+    <p>${!store.sample || !draft.live ? `Available in wallet: ${balance(store.wallet)} · `:''}Simulated · 1 test USDC ≈ ${firstRate.label} ${firstCode}${firstRate.fallback ? ' (example rate)' : firstCode === 'USD' ? '' : ' · <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer">ExchangeRate-API</a>'}. No bank payment.</p>`;
 }
 function typeRow(what: 'goal', now: bigint): string {
   const rate = rateFor(), other = prefs.currency !== 'USD' && !!rate, inMine = other && mine;
@@ -1411,6 +1446,12 @@ $('#new-low').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.tar
 $('#new-low').addEventListener('click', e => {
   const data = (e.target as Element).closest('button')?.dataset;
   if (!data || busy) return;
+  if(data.edit && step()==='lock'){
+    const index=steps().indexOf(data.edit as Step);
+    if(index>=0){draft.planned=true;draft.step=index;draft.sure=false;start()}
+    return;
+  }
+  if(data.suggest){draft.name=data.suggest;start('#d-name');keepPlan();return}
   if (data.do === 'back' && step() === 'kind') { start(); return; }
   if (data.rule) { draft.rule = data.rule as Rule; draft.sure = false; start(`[data-rule=${data.rule}]`); }
   if (data.percent) { draft.percent = Number(data.percent); start(`[data-percent="${data.percent}"]`); }
@@ -1531,7 +1572,7 @@ $('#friend-low').addEventListener('click', async e => {
 });
 
 /* Pages */
-const VIEWS = ['home', 'founding', 'vaults', 'vault', 'new', 'friend', 'insights', 'notices', 'profile', 'coach', 'ideas', 'groups', 'group', 'gifts', 'wrapped'] as const;
+const VIEWS = ['home', 'founding', 'vaults', 'vault', 'new', 'friend', 'insights', 'notices', 'friends', 'explore', 'profile', 'coach', 'ideas', 'groups', 'group', 'gifts', 'wrapped'] as const;
 let view: (typeof VIEWS)[number] | '' = '', asked: number | null = null;
 function route(): void {
   if ($<HTMLDialogElement>('#sheet').open) $<HTMLDialogElement>('#sheet').close();
@@ -1546,14 +1587,14 @@ function route(): void {
   // A reminder's link opens the vault with the deposit ready to approve.
   const adding = /^vault-(\d+)-add$/.exec(hash);
   if (adding) { asked = Number(adding[1]); history.replaceState(null, '', `#vault-${asked}`); return route(); }
-  const next = hash === 'founding' ? 'founding' : site ? 'home' : mailed ? 'friend' : /^vault-\d+$/.test(hash) ? 'vault' : hash === 'new' || hash === 'insights' || hash === 'notices' || hash === 'profile' || hash === 'coach' || hash === 'ideas' || hash === 'groups' || hash === 'gifts' || hash === 'wrapped' ? hash : club ? 'group' : 'vaults', changed = next !== view;
+  const next = hash === 'founding' ? 'founding' : site ? 'home' : mailed ? 'friend' : /^vault-\d+$/.test(hash) ? 'vault' : hash === 'new' || hash === 'insights' || hash === 'notices' || hash === 'friends' || hash === 'explore' || hash === 'profile' || hash === 'coach' || hash === 'ideas' || hash === 'groups' || hash === 'gifts' || hash === 'wrapped' ? hash : club ? 'group' : 'vaults', changed = next !== view;
   view = next;
   for (const n of VIEWS) $(`#v-${n}`).hidden = n !== next;
   $('#nav-how').hidden = $('#nav-go').hidden = !site;
   $('#nav-vaults').hidden = next === 'friend' || next === 'wrapped';
   $('#nav-wallet').hidden = (next === 'founding' && store.sample) || site || next === 'friend' || next === 'wrapped';
   const inApp = !(next === 'founding' && store.sample) && !site && next !== 'friend' && next !== 'new' && next !== 'wrapped';
-  for (const id of ['#nav-insights', '#nav-bell', '#nav-me', '#tabs']) $(id).hidden = !inApp;
+  for (const id of ['#nav-insights', '#nav-friends', '#nav-bell', '#nav-me', '#tabs']) $(id).hidden = !inApp;
   document.body.classList.toggle('in-app', inApp);
   document.body.dataset.view = next;
   const up = $<HTMLAnchorElement>('#back');
@@ -1589,10 +1630,16 @@ function route(): void {
   if (next === 'ideas') $('#v-ideas').innerHTML = ideasPage();
   if (next === 'vault' && loaded && asked !== null && !store.sample) { const id = asked; asked = null; setTimeout(() => { const p = plans.find(x => x.vaultId === id); void quick({ into: id, ...(p ? { amount: nextTurn(p, scene().moments ?? []).amount } : {}) }); }, desk === 'in' ? 600 : 2500); }
   if (next === 'insights') showInsights();
+  if (next === 'friends') { $('#v-friends').innerHTML = friendsPage(scene()); if(desk==='in' && store.address)updateSocial(store.address); }
+  if (next === 'explore') $('#v-explore').innerHTML = explore(scene());
   if (next === 'profile') renderProfile();
-  if (next === 'notices') { const all = notices(scene(), letters); $('#v-notices').innerHTML = inbox(all, scene()); if (all[0] && all[0].at > prefs.noticesSeenAt * 1000) setPrefs({ noticesSeenAt: Math.ceil(all[0].at / 1000) }); }
+  if (next === 'notices') $('#v-notices').innerHTML = inbox(notices(scene(), letters),scene());
   if (next === 'vault') { hang('#sky-vault'); vault(); void lookUp(); }
-  if (next === 'new' && changed) { firstCode = 'USD'; firstRate = snapshot(firstCode); }
+  if (next === 'new' && changed) {
+    mine=prefs.currency!=='USD' && !!rateFor();
+    firstCode=mine && (prefs.currency==='NGN'||prefs.currency==='GHS')?prefs.currency:'USD';
+    firstRate=snapshot(firstCode);
+  }
   if (next === 'new') { hang('#sky-new'); start(); }
   if (next === 'friend') { hang('#sky-friend'); void arrive(mailed![1]!, mailed![2]!); }
   root.style.scrollBehavior = '';
@@ -1624,6 +1671,7 @@ addEventListener('resize', () => {
 /** Countdowns move on, and a vault becomes ready, without a refresh. */
 setInterval(() => {
   if (busy || document.hidden || $<HTMLDialogElement>('#sheet').open || document.activeElement?.id === 'v-amt') return;
+  if(desk==='in' && store.address)updateSocial(store.address);
   if (view === 'vault' && loaded) { const v = current(); if (v && !v.closed && isReady(v) !== !!document.querySelector('#open-it')) afterPress(vault); else if (v && !v.closed && !isReady(v)) $('#vault-mid span').textContent = `opens ${untilText(opensAt(v))}`; }
 }, 5000);
 

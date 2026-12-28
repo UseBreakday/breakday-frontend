@@ -89,15 +89,26 @@ export function hold(button: HTMLElement, move: (p: number) => void, done: () =>
     if (p >= 1) { over = true; navigator.vibrate?.(50); done(); return; }
     if (down || p > 0) requestAnimationFrame(tick); else running = false;
   };
-  const press = (e: PointerEvent | KeyboardEvent) => {
-    if (e instanceof KeyboardEvent && e.key !== ' ' && e.key !== 'Enter') return;
+  const press = (e: PointerEvent) => {
+    if (!e.isPrimary || e.button !== 0) return;
     e.preventDefault();
-    if (e instanceof KeyboardEvent && e.repeat) return;
     down = true;
     if (!running) { running = true; last = performance.now(); requestAnimationFrame(tick); }
   };
+  // A tap or assistive activation opens an explicit, cancellable confirmation.
+  button.addEventListener('click', async () => {
+    if (over || !button.isConnected || button.matches(':disabled')) return;
+    const locking=button.id==='shut-it';
+    const response=await ask(`<h2>${locking?'Lock this vault?':'Open this vault?'}</h2>
+      <p>${locking?'The date and withdrawal rule cannot be changed.':'The full balance will return to your wallet and the vault will close.'}</p>
+      <div class="st"><button class="pill soft full" data-x="no" autofocus>Cancel</button>
+      <button class="pill dark full" data-x="confirm">${locking?'Confirm lock':'Confirm opening'}</button></div>`);
+    if(response==='confirm' && !over && button.isConnected && !button.closest('[hidden]') && !button.matches(':disabled')) { over=true; done(); }
+  });
+  button.setAttribute('aria-description','Hold for 1.5 seconds, or tap to review and confirm.');
   button.addEventListener('pointerdown', press);
-  button.addEventListener('keydown', press);
+  // Keyboard and assistive activation use the native click and confirmation.
+  button.addEventListener('keydown', e => { if (e.repeat) e.preventDefault(); });
   for (const name of ['pointerup', 'pointercancel', 'pointerleave', 'keyup', 'blur']) button.addEventListener(name, () => { down = false; });
   button.addEventListener('contextmenu', e => e.preventDefault());
 }
