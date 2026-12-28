@@ -77,6 +77,7 @@ test('the coach works it out and hands it over', async ({ page }) => {
   await expect(v).toContainText('Almost there');
   await v.getByLabel('How much do you need?').fill('700');
   await v.getByRole('button', { name: 'Plan this vault' }).click();
+  await page.locator('.goal-card[data-offset="0"]').click();
   await expect(page.getByLabel('Give it a name')).toBeVisible();
   await page.getByLabel('Give it a name').fill('Shoes');
   await page.locator('[data-do=next]').click();
@@ -90,6 +91,7 @@ test('an idea becomes a vault with its plan, and earns a badge once', async ({ p
   await expect(page.locator('.ideas article')).toHaveCount(12);
   await noSideScroll(page);
   await page.locator('article', { hasText: '30-day challenge' }).getByRole('button', { name: 'Start this' }).click();
+  await page.locator('.goal-card[data-offset="0"]').click();
   for (let i = 0; i < 6; i++) await page.locator('[data-do=next]').click();
   await expect(page.locator('.check')).toContainText('$1 every day, growing by $1');
   const hold = page.locator('#shut-it');
@@ -104,6 +106,7 @@ test('a plan from an idea survives leaving the page', async ({ page }) => {
   await start(page);
   await page.goto('/#ideas');
   await page.locator('article', { hasText: '52-week challenge' }).getByRole('button', { name: 'Start this' }).click();
+  await page.locator('.goal-card[data-offset="0"]').click();
   await page.locator('[data-do=next]').click();
   await page.goto('/#home');
   await page.reload();
@@ -125,7 +128,7 @@ test('after a vault opens, the next one is offered with the same settings and no
   await sheet.getByRole('button', { name: 'Lovely' }).click();
   await page.getByRole('button', { name: 'Start the next one' }).click();
   await expect(page.locator('#new-mid')).toContainText('New laptop');
-  await page.locator('[data-do=next]').click();
+  await page.locator('.goal-card[data-offset="0"]').click();
   await expect(page.locator('#new-mid')).toContainText('$700');
   await page.goto('/#vaults');
   await expect(page.locator('.v:not(.add)')).toHaveCount(4);

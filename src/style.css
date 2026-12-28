@@ -222,3 +222,42 @@ dialog .facts{margin:14px 0 6px;text-align:left}dialog .facts dd{overflow-wrap:a
 /* The wallet itself: money in, money out */
 .purse{display:flex;align-items:center;justify-content:space-between;gap:12px 20px;flex-wrap:wrap;margin-bottom:18px}.purse>div:first-child{display:grid;gap:3px}.purse .soft{font-size:15px}.purse b{font-size:27px;letter-spacing:-.04em;line-height:1.1;font-variant-numeric:tabular-nums}.purse .row{margin:0;flex-wrap:nowrap}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}.secret.small{font-size:14px;line-height:1.65;padding:12px;margin-top:14px!important}.quiet.more{display:block;margin:6px auto 0;color:var(--ink)}dialog .qr{margin-top:14px}dialog .facts dt{white-space:nowrap;flex:none}.came{margin-top:14px!important;padding:12px 16px;border-radius:16px;font-weight:600;color:light-dark(#0b6b3a,#7fe0a8)!important;background:light-dark(#dcf5e6,#12351f)}.came:empty{display:none}
+
+/* The goal picker replaces the eclipse while choosing a card. */
+#sky-new:has(.picking) {min-height:560px!important}
+#sky-new:has(.picking) #new-mid {visibility:hidden}
+#new-low.picking {inset:0;justify-content:center;gap:clamp(8px,2svh,22px);padding:76px 0 20px;background:#040408;overflow:hidden}
+.picking .steps {position:absolute;bottom:4%}
+#new-low.picking h1 {font-size:clamp(32px,5vw,52px);letter-spacing:-.045em}
+#new-low.picking p {font-size:15px;margin:0;color:#cbcbd3}
+.goal-deck {width:100%;--w:min(58vw,32svh,284px);height:calc(var(--w)*1.48);position:relative;perspective:1100px;touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none}
+.goal-deck:before {content:'';position:absolute;inset:-18% 0;pointer-events:none;background:radial-gradient(ellipse closest-side,var(--halo,#ff74352e),transparent)}
+.goal-deck[data-active=school]{--halo:#316cfd55}
+.goal-deck[data-active=december]{--halo:#f7197c44}
+.goal-deck[data-active=laptop]{--halo:#8833ff55}
+.goal-deck[data-active=other]{--halo:#ed64cb44}
+.goal-card {--tone:linear-gradient(145deg,#ffa448,#ed5615 56%,#b82c10);width:var(--w);height:calc(var(--w)*1.36);position:absolute;inset:0;margin:auto;display:flex;flex-direction:column;justify-content:space-between;align-items:stretch;padding:calc(var(--w)*.085);background:linear-gradient(115deg,#ffffff26,transparent 34%,#ffffff12 55%,transparent 80%),var(--tone);color:white;border-radius:calc(var(--w)*.125);border:1px solid #ffffff47;overflow:hidden;box-shadow:0 18px 34px #0006,inset 0 1px #fff4;transition:transform .32s ease,opacity .28s,filter .3s;transform:translateX(calc(var(--side,0)*96%)) rotateY(calc(var(--side,0)*-24deg)) rotateZ(calc(var(--side,0)*5deg)) scale(.84);filter:brightness(.61);cursor:pointer}
+.goal-card[data-k=school]{--tone:linear-gradient(145deg,#409cff,#245ae9 60%,#122678)}
+.goal-card[data-k=december]{--tone:linear-gradient(145deg,#ff7680,#db195e 60%,#87133d)}
+.goal-card[data-k=laptop]{--tone:linear-gradient(145deg,#bb75ff,#753deb 60%,#401d94)}
+.goal-card[data-k=other]{--tone:linear-gradient(145deg,#ffad58,#e4437e 40%,#6732d9 84%)}
+.goal-card[data-offset="0"]{transform:none;filter:none;z-index:2}
+.goal-card[data-offset="-1"]{--side:-1}
+.goal-card[data-offset="1"]{--side:1}
+.goal-card[data-offset="-2"],.goal-card[data-offset="2"],.choosing .goal-card:not([data-offset="0"]){opacity:0;pointer-events:none}
+.goal-card[data-offset="-2"]{--side:-2}
+.goal-card[data-offset="2"]{--side:2}
+.goal-card .serial{display:flex;justify-content:space-between;font-size:clamp(13px,2svh,16px);font-weight:600}
+.serial span{font-variant-numeric:tabular-nums;opacity:.82}
+.goal-card strong{text-align:left;font-size:min(5.6vw,3.1svh,27px);letter-spacing:-.04em}
+.goal-card .engraving,.goal-card .ico{position:absolute;inset:0;margin:auto;width:96%;height:auto;opacity:.75}
+.goal-card .ico{width:24%;height:auto;aspect-ratio:1;opacity:1;background:none;box-shadow:none}
+.goal-card .ico svg{width:100%;height:100%}
+.browse{display:flex;align-items:center;gap:18px}
+.browse button{border-radius:50%;background:#ffffff15;color:white;width:44px;height:44px;font:28px/1 system-ui;border:1px solid #ffffff20}
+.browse span{width:138px;font-weight:600;font-size:17px}
+.goal-turning [data-offset="0"]{animation:goal-turn .68s both}
+.goal-turning [data-offset="0"]:after{content:'';position:absolute;inset:0;background:linear-gradient(115deg,transparent 35%,#fff6,transparent 65%);animation:goal-shine .56s both}
+@keyframes goal-turn{0%{transform:none}15%{transform:rotateY(0deg) translateY(-8px) scale(1.045)}75%{opacity:1;transform:rotateY(360deg) translateY(0) scale(1.04)}100%{transform:rotateY(360deg) translateY(0) scale(.72);opacity:0}}
+@keyframes goal-shine{from{transform:translateX(-110%)}to{transform:translateX(110%)}}
+@media(prefers-reduced-motion:reduce){.goal-card{transition:none}}

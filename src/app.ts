@@ -1,3 +1,4 @@
+import { deck, mountDeck } from './deck';
 import { drawer, receipt, transferButtons } from './transfers';
 import { access, snapshot, converted, equivalent, decimal, readMinor, type Code, type Direction } from './exchange';
 import { acceptReferral, founding, stopFounding } from './founding';
@@ -1237,8 +1238,11 @@ function start(focus?: string): void {
   document.querySelector('.dial')?.remove();
   middle();
   const pressed = (on: boolean) => `aria-pressed="${on}"`;
+  const naming = s === 'kind' && focus === '#d-name';
+  const picking = s === 'kind' && !naming;
+  low.classList.toggle('picking', picking);
   const [question, body] = {
-    kind: () => ['What’s it for?', `<div class="kinds">${KIND_ORDER.map(k => `<button type="button" data-k="${k}" ${pressed(k === d.kind)}>${KINDS[k].name}${badge(k)}</button>`).join('')}</div>${d.kind === 'other' ? `<input type="text" id="d-name" aria-label="Give it a name" maxlength="20" placeholder="Give it a name" autocomplete="off" value="${esc(d.name)}"><p>Names on Stellar are public, so leave out anything private.</p>` : ''}`],
+    kind: () => picking ? ['What’s it for?', deck(KINDS)] : ['Name your goal', `<input type="text" id="d-name" aria-label="Give it a name" maxlength="20" placeholder="Give it a name" autocomplete="off" value="${esc(d.name)}"><p>Names on Stellar are public, so leave out anything private.</p>`],
     target: () => ['How much do you need?', `<input type="range" id="d-target" aria-label="How much you need, in dollars" min="10" max="2000" step="10" value="${dollars(d.target)}">${typeRow('goal', d.target)}<p>This is your goal, not a rule. You save in USDC, a digital dollar${local(d.target) ? `, so the ${prefs.currency} amount can change` : ''}.</p>`],
     date: () => ['When should it open?', `<div class="quick">${([[30, '1 month'], [91, '3 months'], [182, '6 months'], [365, '1 year']] as const).map(([n, t]) => `<button type="button" data-gap="${n}" ${pressed(n === daysAway())}>${t}</button>`).join('')}</div><input type="date" id="d-open" aria-label="Or type the date" min="${iso(plus(today(), 1))}" max="${iso(plus(today(), 5 * 365 - 1))}" value="${iso(d.open)}"><p id="d-week"></p>`],
     rule: () => ['What if you need it sooner?', ruleStep(d.rule, d.percent, daysAway())],
@@ -1247,7 +1251,15 @@ function start(focus?: string): void {
     lock: () => ['Check it, then shut it', `<dl class="check">${([['For', esc(draftName())], ['Goal', usd(d.target)], ['Opens', full(d.open)], ['Goes in now', `${usd(d.first)}${firstCode === 'USD' ? '' : ` ≈ ${firstCode} ${decimal(equivalent(d.first,firstRate))}`}`], ...(d.plan ? [['Your plan', `${usd(d.plan.amount)} ${everyText(d.plan)}${d.plan.step ? `, growing by ${usd(d.plan.step)}` : ''}`]] as const : []), ['Need it sooner?', sooner(d.rule, d.percent)], ['Breakday’s fee', 'None']] as const).map(([t, x]) => `<div><dt>${t}</dt><dd>${x}</dd></div>`).join('')}</dl>${d.rule === 'strict' ? `<label class="sure"><input type="checkbox" id="d-sure" ${d.sure ? 'checked' : ''}><span>I understand that nothing can come out before ${full(d.open)}, even in an emergency.</span></label>` : ''}<p>You can’t change the date or the kind of lock after this, and nobody can open it for you. The name, dates and amounts are public on Stellar. It’s test money.</p>${{ wallet: '<p class="soon">Your plan is saved. Joining takes a minute.</p>', money: `<p class="soon">Your wallet needs ${usd(d.first)} of test USDC first.</p>`, none: '' }[missing() ?? 'none']}`],
   }[s]() as [string, string];
   const need = missing(), next = s === 'lock' && need ? `<button type="button" class="pill white big" data-do="get">${need === 'wallet' ? 'Join to lock it' : 'Get test money'}</button>` : s === 'lock' ? `<button class="hold" id="shut-it" type="button" ${d.rule === 'strict' && !d.sure ? 'disabled' : ''}><i></i><span>Hold to lock</span></button>` : `<button type="button" class="pill white big" data-do="next" ${s === 'kind' && !draftName() ? 'disabled' : ''}>${s === 'friend' && !d.friend.trim() ? 'Skip for now' : 'Next'}</button>`;
-  low.innerHTML = `<h1>${question}</h1>${body}<div class="nav2">${at ? '<button type="button" class="pill glass big" data-do="back">Back</button>' : ''}${next}</div><div class="steps" role="img" aria-label="Step ${at + 1} of ${all.length}">${all.map((_, i) => `<i class="${i <= at ? 'on' : ''}"></i>`).join('')}</div>`;
+  low.innerHTML = `<h1 tabindex="-1">${question}</h1>${body}${picking ? '' : `<div class="nav2">${at || naming ? '<button type="button" class="pill glass big" data-do="back">Back</button>' : ''}${next}</div>`}<div class="steps" role="img" aria-label="Step ${at + 1} of ${all.length}">${all.map((_, i) => `<i class="${i <= at ? 'on' : ''}"></i>`).join('')}</div>`;
+  if (picking) mountDeck(low, d.kind, k => {
+    if (d !== draft || step() !== 'kind' || busy) return;
+    d.kind = k;
+    if (!d.planned) { d.target = units(KINDS[k].target); d.open = KINDS[k].open(); }
+    if (k !== 'other') d.step++;
+    start(k === 'other' ? '#d-name' : undefined);
+    if (k !== 'other') low.querySelector('h1')?.focus({preventScroll:true});
+  });
   low.classList.remove('in');
   if (!focus) { if (scrollY) scrollTo({ top: 0, behavior: 'instant' }); void low.offsetWidth; low.classList.add('in'); }
   if (s === 'target') fill();
@@ -1362,12 +1374,7 @@ $('#new-low').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.tar
 $('#new-low').addEventListener('click', e => {
   const data = (e.target as Element).closest('button')?.dataset;
   if (!data || busy) return;
-  const k = data.k as Kind | undefined;
-  if (k) {
-    draft.kind = k;
-    if (!draft.planned) { draft.target = units(KINDS[k].target); draft.open = KINDS[k].open(); }
-    start(k === 'other' ? '#d-name' : `[data-k=${k}]`);
-  }
+  if (data.do === 'back' && step() === 'kind') { start(); return; }
   if (data.rule) { draft.rule = data.rule as Rule; draft.sure = false; start(`[data-rule=${data.rule}]`); }
   if (data.percent) { draft.percent = Number(data.percent); start(`[data-percent="${data.percent}"]`); }
   if (data.gap) setDay(Number(data.gap));

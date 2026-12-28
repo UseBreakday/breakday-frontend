@@ -53,7 +53,8 @@ test('withdrawal enforces wait, one-time cedi emergency limit, and full USD open
 });
 test('first deposit can be entered in cedis',async({page})=>{
   await page.locator('#v-vaults .go a[href="#new"]').click();
-  for(let i=0;i<5;i++) await page.locator('#new-low [data-do=next]').click();
+  await page.locator('.goal-card[data-offset="0"]').click();
+  for(let i=0;i<4;i++) await page.locator('#new-low [data-do=next]').click();
   await page.locator('#first-code').selectOption('GHS');
   await page.locator('#d-first').fill('150');
   await page.locator('#new-low [data-do=next]').click();

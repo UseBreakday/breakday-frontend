@@ -47,7 +47,7 @@ test('a strict vault needs a clear yes, and never more than a year', async ({ pa
   await page.goto('/#vaults');
   await page.locator('a.v.add').click();
   const next = page.locator('[data-do=next]');
-  await next.click();
+  await page.locator('.goal-card[data-offset="0"]').click();
   await next.click();
   await page.getByLabel('Or type the date').fill(new Date(Date.now() + 500 * DAY * 1000).toISOString().slice(0, 10));
   await next.click();

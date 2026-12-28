@@ -81,6 +81,7 @@ test('letting go too soon keeps it shut', async ({ page }) => {
 test('starting a vault, with a name that tries to be code', async ({ page }) => {
   await page.goto('/#vaults');
   await page.locator('a.v.add').click();
+  await page.getByLabel('Previous goal', { exact: true }).click();
   await page.getByRole('button', { name: 'Something else' }).click();
   const next = page.locator('[data-do=next]');
   await expect(next).toBeDisabled();
@@ -112,8 +113,9 @@ test('a plan comes before the wallet, and survives leaving the page', async ({ p
   await page.locator('#nav-go').click();
   await expect(page.locator('#chip')).toHaveText('Testnet');
   const next = page.locator('[data-do=next]');
+  await page.getByLabel('Previous goal', { exact: true }).click();
+  await page.getByLabel('Previous goal', { exact: true }).click();
   await page.getByRole('button', { name: 'New laptop' }).click();
-  await next.click();
   await page.getByLabel('Or type the amount in dollars').fill('1,234.56');
   await expect(page.locator('#new-mid')).toHaveText('$1,234.56');
   await next.click();

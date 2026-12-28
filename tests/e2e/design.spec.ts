@@ -31,6 +31,12 @@ test('the light never touches the words, on any screen, in any step', async ({ p
     await page.goto('/#vaults');
     await page.locator('#v-vaults a[href="#new"]').first().click();
     for (let i = 0; i < 7; i++) {
+      if (i === 0) {
+        await expect(page.locator('#new-low [data-do=next]')).toHaveCount(0);
+        await page.locator('.goal-card[data-offset="0"]').click();
+        await expect(page.locator('#d-target')).toBeVisible();
+        continue;
+      }
       await page.waitForTimeout(150);
       const [above, below] = await page.evaluate(() => {
         const mid = document.querySelector<HTMLElement>('#new-mid')!, b = mid.getBoundingClientRect(), y = b.top + b.height / 2, r = parseFloat(mid.style.getPropertyValue('--r')) * 1.15;

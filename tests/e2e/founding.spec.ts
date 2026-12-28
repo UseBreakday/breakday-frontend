@@ -41,7 +41,7 @@ test('Founding 100 enrolment, referral, feedback, milestone and seven-day plan',
   expect((await download).suggestedFilename()).toBe('breakday-milestone.png');
   await page.locator('#fd-start').click();
   await expect(page).toHaveURL(/#new$/);
-  await page.locator('#new-low [data-do=next]').click();
+  await page.locator('.goal-card[data-offset="0"]').click();
   await page.locator('#new-low [data-do=next]').click();
   expect(await page.locator('#d-open').inputValue()).toBe(await page.evaluate(() => {
     const d = new Date(); d.setDate(d.getDate()+7); return d.toLocaleDateString('sv-SE');
