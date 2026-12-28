@@ -200,3 +200,18 @@ test('switching balance currency updates vaults and persists across reload', asy
   await page.goto('/#vaults');
   await expect(page.locator('#v-vaults h1')).toHaveText('$1,510');
 });
+
+test('deposit chart updates its period, currency and keyboard readout', async ({page}) => {
+  await start(page,{currency:'NGN'});
+  await page.goto('/#vaults');
+  const trend=page.locator('[data-trend]');
+  await trend.getByRole('button',{name:'7 days'}).click();
+  await expect(trend.locator('.trend-total')).toHaveText('₦187,500');
+  await trend.locator('.plot').press('ArrowLeft');
+  await expect(trend.locator('.tip')).toContainText('₦');
+  await trend.getByRole('button',{name:'All time'}).click();
+  await expect(trend.locator('.trend-total')).toHaveText('₦2,265,000');
+  await noSideScroll(page);
+  await page.getByRole('button',{name:'Hide amounts'}).first().click();
+  await expect(trend).not.toContainText(/[$₦]\d/);
+});

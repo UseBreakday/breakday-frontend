@@ -84,13 +84,13 @@ function plan(): void {
 
 // Follow the scroll gesture. Clamp Safari bounce at both ends.
 let lastY = 0, travel = 0;
-function followScroll(reset = false): void {
+export function followScroll(reset = false): void {
   const bar = $('#bar');
   const end = Math.max(0, document.documentElement.scrollHeight - innerHeight);
   const y = Math.max(0, Math.min(scrollY, end));
   const delta = y - lastY;
   lastY = y;
-  if (reset || y < 72 || end - y < 8) {
+  if (reset || y < 72) {
     travel = 0;
     bar.classList.remove('tucked');
     return;
@@ -98,7 +98,7 @@ function followScroll(reset = false): void {
   if (delta * travel < 0) travel = 0;
   travel += delta;
   if (travel > 36) bar.classList.add('tucked');
-  if (travel < -10) bar.classList.remove('tucked');
+  if (travel < -5) bar.classList.remove('tucked');
 }
 
 export function showHome(): void {
@@ -108,7 +108,7 @@ export function showHome(): void {
   scrub();
 }
 export function startHome(): void {
-  addEventListener("scroll", () => { if (document.body.dataset.view === "home") followScroll(); }, { passive: true });
+  addEventListener('scroll', () => followScroll(), { passive: true });
   addEventListener('scroll', scrub, { passive: true });
   week().addEventListener('input', plan);
   length().addEventListener('input', plan);

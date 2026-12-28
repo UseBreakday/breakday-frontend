@@ -9,7 +9,7 @@ import { DAY, count, daysUntil, fromIso, full, iso, nextDate, plus, short, today
 import { afterPress, inPlace, $, ask, calm, clamp, esc, hold, phone, say } from './dom';
 import { drop, keep, seen, SeenStore } from './offline';
 import { allowTaps, canInstall, install, lookAtTaps, renewTaps, startDevice, startTaps, stopTaps } from './device';
-import { planned, scrub, showHome, startHome } from './home';
+import { followScroll, planned, scrub, showHome, startHome } from './home';
 import { bars, line } from './charts';
 import { balance, referenceAmount, local, rateFor, setRates, shown, toUsd } from './currency';
 import { csv, pdf, save, explorer } from './export';
@@ -24,7 +24,7 @@ import { dollars, parseUsd, perWeek, units, usd } from './money';
 import { flags, currencyButtonLabel, applyTheme, clean, forgetPrefs, onChange, prefs, setPrefs, type Prefs } from './prefs';
 import { SampleStore } from './sample';
 import { avatar, dashboard, eye, firstName, inbox, insights, notices, plots, profile, standing, window as dates, type Letter, type Range, type Scene } from './screens';
-import { opensAt, type Filter, type Moment as Happened, type Sort } from './stats';
+import { between, deposits, growth, sum, opensAt, type Filter, type Moment as Happened, type Sort } from './stats';
 import { addPage, addedCard, brief, giftForm, giftPage, giftsPage, isAddress, OCCASIONS, outCard, ruleStep, sooner, ways, type Added, type Card, type CardText, type GiftView, type Occasion, type Pot, type PotView } from './gifts';
 import { canAsk, MIN_GIFT, RULES, STRICT_DAYS, takeable } from './rules';
 import { KIND_ORDER, SECOND, Shown, type Kind, type NewGift, type Rule, type Store, type Vault } from './types';
@@ -400,13 +400,42 @@ const MOMENTS: Record<string, string> = { created: 'Started', deposited: 'Put in
 const WAIT = '<div class="wait"><span class="spin"></span><p>Reading your vaults from Stellar</p></div>';
 const RETRY = '<div class="wait"><p>We couldn’t read your vaults. They’re safe on Stellar.</p><button class="pill dark big" data-retry>Try again</button></div>';
 let filter: Filter = 'all', sort: Sort = 'opens';
+const periods = [['7','7D'],['30','1M'],['90','3M'],['365','1Y'],['all','All']] as const;
+let period: typeof periods[number][0] = '30';
+function drawDeposits(box: HTMLElement): void {
+  const s = scene(), paid = deposits(s.moments ?? []), now = Date.now();
+  const [from] = dates(period, [0,0], paid);
+  const entries = between(paid, from, now);
+  const total = sum(entries);
+  let comparison = count(entries.length, 'deposit');
+  if (period !== 'all' && !prefs.hideBalance && !s.partial) {
+    const previous = sum(between(paid, plus(from,-Number(period)).getTime(), from));
+    if(previous > 0n) {
+      const change = Math.round((Number(total)/Number(previous)-1)*100);
+      comparison = (change>0?'+':'') + change + '% vs previous ' + period + ' days';
+    }
+  }
+  box.innerHTML = `<div class="trend-total">${balance(total)}</div><div class="trend-delta">${comparison}</div>
+    <div class="plot" data-plot="growth" tabindex="0"></div>
+    <div class="periods" role="group" aria-label="Deposit history period">${periods.map(([key,label])=>`<button data-period="${key}" aria-pressed="${period===key}" aria-label="${key==='all'?'All time':key+' days'}">${label}</button>`).join('')}</div>`;
+  line(box.querySelector<HTMLElement>('.plot')!,growth(entries,from,now),balance,prefs.hideBalance);
+}
+$('#v-vaults').addEventListener('click', e=>{
+  const button=(e.target as Element).closest<HTMLButtonElement>('[data-period]');
+  const box=button?.closest<HTMLElement>('[data-trend]');
+  if(!button || !box)return;
+  period=button.dataset.period as typeof period;
+  drawDeposits(box);
+  box.querySelector<HTMLButtonElement>('[aria-pressed=true]')?.focus({preventScroll:true});
+});
+
 function list(): void {
   const el = $('#v-vaults');
   if (!loaded) { el.innerHTML = failed ? RETRY : WAIT; return; }
   const card = (v: Vault, first: boolean) => `<div class="v${first ? ' wide' : ''}"><a href="#vault-${v.id}" aria-label="${esc(v.name)}"><canvas data-id="${v.id}" aria-hidden="true"></canvas><div class="c"><b>${balance(v.saved)}</b><span>of ${balance(v.target)}</span></div><div class="b"><div><h2>${esc(v.name)}</h2>${badge(v.kind, first ? 'xl' : '')}<p>${v.closed ? 'Opened' : isReady(v) ? 'Ready to open' : `Opens ${untilText(opensAt(v))}`}</p></div>${first && isReady(v) ? '<span class="pill white">Open it</span>' : ''}</div>${v.closed || isReady(v) ? '' : standing(v, false)}</a>${v.closed ? `<button type="button" class="arch" data-archive="${v.id}">${prefs.archived.includes(v.id) ? 'Bring back' : 'Archive'}</button>` : ''}</div>`;
   inPlace(el, dashboard(scene(), filter, sort, card));
-  const plot = el.querySelector<HTMLElement>('[data-plot]'), from = Math.min(...(scene().moments ?? []).map(m => m.at));
-  if (plot) line(plot, plots(scene(), from, Date.now()).growth, shown, prefs.hideBalance);
+  const trend = el.querySelector<HTMLElement>('[data-trend]');
+  if (trend) drawDeposits(trend);
   for (const canvas of el.querySelectorAll('canvas')) {
     const o = look(store.vaults.find(v => v.id === Number(canvas.dataset.id))!);
     if (phone()) { const w = canvas.clientWidth, h = Math.max(1, canvas.clientHeight); Object.assign(o, { cx: (w / 2 - 92) / h, cy: 0, R: 60 / h }); } else if (canvas.closest('.wide')) Object.assign(o, { cx: 0.208 * Math.max(1, canvas.clientWidth / Math.max(1, canvas.clientHeight)), cy: 0, R: 0.3 });
@@ -425,7 +454,7 @@ function showInsights(): void {
   const [from, to] = dates(range, custom, s.moments ?? []);
   for (const plot of el.querySelectorAll<HTMLElement>('[data-plot]')) {
     const p = plots(s, from, Math.min(to, Date.now()));
-    if (plot.dataset.plot === 'growth') line(plot, p.growth, shown, prefs.hideBalance); else bars(plot, p.bars, shown, prefs.hideBalance);
+    if (plot.dataset.plot === 'growth') line(plot, p.growth, balance, prefs.hideBalance); else bars(plot, p.bars, balance, prefs.hideBalance);
   }
 }
 $('#v-insights').addEventListener('click', e => { if ((e.target as Element).closest('[data-retry]')) void load(); });
@@ -1535,7 +1564,7 @@ function route(): void {
   bar();
   const root = document.documentElement;
   root.style.scrollBehavior = 'auto';
-  if (hash !== 'plan' && (changed || next === 'vault')) scrollTo(0, 0);
+  if (hash !== 'plan' && (changed || next === 'vault')) { scrollTo(0, 0); followScroll(true); }
   repaint();
   if (next === 'founding') founding({
     address: () => store.sample ? undefined : store.address ?? undefined,

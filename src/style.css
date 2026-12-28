@@ -263,15 +263,15 @@ dialog .facts{margin:14px 0 6px;text-align:left}dialog .facts dd{overflow-wrap:a
 @media(prefers-reduced-motion:reduce){.goal-card{transition:none}}
 
 /* Keep navigation anchored during setup and reveal keyboard focus immediately. */
-body[data-view="home"] #bar {
+#bar {
   transition: transform .24s cubic-bezier(.22,.75,.3,1), background .25s, color .25s;
 }
-body[data-view="home"] #bar.tucked:not(:focus-within) {
+#bar.tucked:not(:focus-within) {
   transform: translate(-50%,calc(-100% - 24px - env(safe-area-inset-top)));
 }
-body[data-view="home"] #bar:focus-within {transition:none}
+#bar:focus-within {transition:none}
 @media (prefers-reduced-motion:reduce) {
-  body[data-view="home"] #bar {transition:none}
+  #bar {transition:none}
 }
 
 .profile-menu{max-width:620px;margin:auto}
@@ -292,3 +292,35 @@ body[data-view="home"] #bar:focus-within {transition:none}
 .panel-group .card{padding:0}
 .panel-group select{min-width:0}
 .found-link{display:block;text-align:center;padding:20px 0;font-size:14px;color:var(--soft)}
+
+/* Deposit history and vault allocation */
+.plot{--mark:light-dark(#1262ee,#529bff)}
+.plot .ink{stroke-width:3;stroke-linecap:round}
+.plot .rule{stroke-dasharray:3 4}
+.plot .tip{z-index:1;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.trend-total{font-size:clamp(29px,8vw,40px);font-weight:700;letter-spacing:-.05em;margin-top:10px;line-height:1.2;overflow-wrap:anywhere}
+.trend-delta{font-size:14px;color:var(--soft);margin-top:4px}
+.periods{display:grid;grid-template-columns:repeat(5,1fr);padding:4px;border-radius:16px;background:var(--field);margin-top:14px}
+.periods button{height:40px;font-size:14px;font-weight:600;border-radius:13px;color:var(--soft)}
+.periods button[aria-pressed=true]{background:#1262ee;color:#fff;box-shadow:0 2px 6px #0453db25}
+.split-ring,.goal-rings span{display:grid;place-items:center;aspect-ratio:1;border-radius:50%}
+.split-ring{width:144px;margin:18px auto 22px}
+.split-ring span,.goal-rings b{display:grid;place-items:center;background:var(--card);border-radius:50%;width:75%;height:75%;font-weight:650}
+.allocation{display:flex;align-items:center;gap:10px;padding:9px 0;font-size:15px;overflow-wrap:anywhere}
+.allocation i{width:10px;height:10px;flex:none;border-radius:50%}
+.allocation b{margin-left:auto;text-align:right;font-variant-numeric:tabular-nums}
+.goal-rings{display:grid;grid-template-columns:repeat(auto-fit,minmax(102px,1fr));gap:18px}
+.goal-rings a{display:grid;justify-items:center;align-content:start;gap:8px;font-size:14px;text-align:center;overflow-wrap:anywhere}
+.goal-rings span{width:76px;background:conic-gradient(#287afa var(--progress),var(--field) 0)}
+.goal-rings b{width:82%;height:82%;font-size:17px}
+.month-bars .top{margin-top:18px;font-size:15px;flex-wrap:wrap}
+.month-bars .prog{margin:8px 0}
+.month-bars .prog i{background:#287afa}
+.month-bars .prog:nth-child(3) i{opacity:.6}
+@media(prefers-reduced-motion:no-preference){
+  .plot .bar1{transform-origin:bottom;transform-box:fill-box;animation:deposit-bars .42s ease-out}
+  .plot .ink,.plot .area{animation:deposit-line .5s ease-out}
+  @keyframes deposit-bars{from{transform:scaleY(0)}}
+  @keyframes deposit-line{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+}
+.heat,.key{--mark:light-dark(#1262ee,#529bff)}
