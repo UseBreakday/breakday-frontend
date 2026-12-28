@@ -61,7 +61,10 @@ test('a spreadsheet never runs a vault’s name, and amounts are exact', () => {
 });
 test('the PDF is well formed, with odd names and many rows', () => {
   const out = Buffer.from(pdf(Array.from({ length: 100 }, () => put(now, 5)), () => 'Mum’s (fees) \\ 🎄é', 'History', 'x')).toString('latin1');
-  expect(out.match(/\/Type\/Page\//g)).toHaveLength(3);
+  expect(out.match(/\/Type\/Page\//g)).toHaveLength(5);
+  expect(out.match(/Statement of account/g)).toHaveLength(5);
+  expect(out.match(/BREAKDAY/g)).toHaveLength(5);
+  expect(out).toContain("Page 5 of 5");
   expect(out).toContain("Mum's \\(fees\\) \\\\ ??e");
   const start = Number(/startxref\n(\d+)/.exec(out)![1]);
   expect(out.slice(start, start + 4)).toBe('xref');

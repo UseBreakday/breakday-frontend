@@ -91,7 +91,7 @@ test('insights change with the dates and can be saved', async ({ page }) => {
   const text = readFileSync(await (await file).path(), 'utf8');
   expect(text.trim().split('\r\n')).toHaveLength(24);
   const doc = page.waitForEvent('download');
-  await v.getByRole('button', { name: 'Save as PDF' }).click();
+  await v.getByRole('button', { name: 'Statement PDF' }).click();
   expect(readFileSync(await (await doc).path(), 'latin1').startsWith('%PDF-1.4')).toBe(true);
 });
 

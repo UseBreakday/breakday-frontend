@@ -144,7 +144,7 @@ export function insights(s: Scene, range: Range, custom: [number, number], page:
     <div class="two">${skipCard(s.skips, from, to)}${bests(all)}</div>
     ${ahead ? `<div class="card say2"><p>At your pace over the last ${since >= 90 ? 'three months' : count(Math.ceil(since), 'day')}, you’d put in about <b>${balance(ahead)}</b> over the next year.</p></div>` : ''}
     ${badgeWall(earned(s, s.skips))}
-    </div><div class="insight-part" ${tab==='Activity'?'':'hidden'}><div class="top sec"><h2>Everything that happened</h2><div class="row"><button type="button" class="pill card2" data-act="csv" ${rows.length ? '' : 'disabled'}>Save as CSV</button><button type="button" class="pill card2" data-act="pdf" ${rows.length ? '' : 'disabled'}>Save as PDF</button></div></div>
+    </div><div class="insight-part" ${tab==='Activity'?'':'hidden'}><div class="top sec"><h2>Everything that happened</h2><div class="row"><button type="button" class="pill card2" data-act="csv" ${rows.length ? '' : 'disabled'}>Save as CSV</button><button type="button" class="pill card2" data-act="pdf" ${rows.length ? '' : 'disabled'}>Statement PDF</button></div></div>
     ${rows.length ? `<div class="list log">${rows.slice(0, page * each).map(m => row(m, nameOf(s)(m.vaultId))).join('')}</div>${rows.length > page * each ? '<button type="button" class="pill card2 big full" data-act="more">Show more</button>' : ''}` : '<p>No activity in this period.</p>'}</div>${RATES()}`;
 }
 export const plots = (s: Scene, from: number, to: number) => ({ growth: growth(between(s.moments ?? [], from, to), from, to), bars: buckets(s.moments ?? [], from, to) });

@@ -1101,7 +1101,7 @@ document.addEventListener('click', async e => {
   if (act === 'csv' || act === 'pdf') {
     const s = scene(), [from, to] = dates(range, custom, s.moments ?? []), some = (s.moments ?? []).filter(m => m.at >= from && m.at < to), name = (id: number) => store.vaults.find(v => v.id === id)?.name ?? 'A vault', file = `Breakday history ${iso(today())}`;
     if (act === 'csv') save(`${file}.csv`, csv(some, name), 'text/csv;charset=utf-8');
-    else save(`${file}.pdf`, pdf(some, name, store.sample ? 'Breakday sample history' : 'Your Breakday history', `${full(from)} to ${full(plus(to, -1))}${store.address ? `. Wallet ${store.address}` : ''}`), 'application/pdf');
+    else save(`Breakday Statement ${iso(today())}.pdf`, pdf(some, name, store.sample ? 'Breakday sample history' : 'Your Breakday history', `${full(from)} to ${full(plus(to, -1))}${store.address ? `. Wallet ${store.address}` : ''}`), 'application/pdf');
   }
 });
 
