@@ -186,74 +186,6 @@ test('profile picture preview, cancel, save and remove',async({page})=>{
   expect(photo).toBe('');
 });
 
-test('friend media and two browser call signaling',async({page,context})=>{
-  test.setTimeout(90000);
-  let offer='',answer='',photo='',video=false,voice='';
-  const other=await context.newPage();
-  for(const client of [page,other]){
-    await client.addInitScript(()=>{
-      localStorage.setItem('breakday-settings',JSON.stringify({toured:true}));
-      navigator.mediaDevices.getUserMedia=async constraints=>{
-        const audio=new AudioContext(),tone=audio.createOscillator(),dest=audio.createMediaStreamDestination();
-        tone.connect(dest);tone.start();
-        if(constraints?.video){
-          const canvas=document.createElement('canvas');
-          dest.stream.addTrack(canvas.captureStream(5).getVideoTracks()[0]!);
-        }
-        return dest.stream;
-      };
-    });
-    const mine=client===page;
-    await service(client,path=>{
-      if(path==='GET /me')return {json:{address:ME,email:null,emailVerified:false}};
-      if(path==='GET /vaults')return {json:{vaults:[]}};
-      if(path!=='POST /chat')return;
-      const b=calls.at(-1)!.body as {action:string;data:string;mime:string;text:string};
-      if(b.action==='attach'&&b.mime==='image/jpeg')photo=b.data;
-      if(b.action==='attach'&&b.mime==='audio/wav')voice=b.data;
-      if(b.action==='download')return {json:{mime:'audio/wav',data:voice}};
-      if(b.action==='offer'){offer=b.data;video=b.text==='video'}
-      if(b.action==='answer')answer=b.data;
-      if(b.action==='hangup'){offer='';answer=''}
-      return {json:{id:'1',handle:'demo',contacts:[{handle:'friend',state:'accepted',id:'1'}],unread:0,requests:0,
-        posts:voice?[{id:'42',text:'Voice note',mine,mime:'audio/wav',seen:true,sent:'2026-12-28T12:00:00Z'}]:[],ring:offer?{id:'1',video,mine,answered:!!answer,sdp:mine?answer:offer}:null}};
-    });
-    await realVault(client,true);
-    await client.goto('/#friends');
-    await client.locator('[data-act=open-chat]').click({timeout:5000});
-    await client.locator('[data-chat=open]').click({timeout:5000});
-  }
-  await page.locator('[data-chat=attach]').click();
-  await page.locator('.chat-media input').nth(1).setInputFiles('public/icons/192.png');
-  await expect.poll(()=>page.locator('.chat-media img').evaluate(e=>(e as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
-  await page.getByText('Send attachment').click();
-  await expect.poll(()=>photo.length).toBeGreaterThan(100);
-  await page.locator('[data-chat=attach]').click();
-  await page.getByText('Record voice note').click();
-  await page.waitForTimeout(900);
-  await page.getByText('Stop and preview').click();
-  await expect(page.locator('.chat-media audio')).toBeVisible();
-  await page.getByText('Send attachment').click({timeout:5000});
-  await other.locator('[data-chat=download]').click({timeout:9000});
-  const player=other.locator('.chat-media audio');
-  await player.evaluate(async el=>{await (el as HTMLAudioElement).play()});
-  await expect.poll(()=>player.evaluate(el=>(el as HTMLAudioElement).currentTime)).toBeGreaterThan(0.1);
-  const pcm=Buffer.from(voice,'base64');
-  expect(pcm.toString('ascii',0,4)).toBe('RIFF');
-  expect(pcm.subarray(44).some(x=>x!==0)).toBe(true);
-  await other.locator('.chat-media [data-dismiss]').click();
-  for(const action of ['voice','video']){
-    await page.locator('[data-chat='+action+']').click();
-    await page.getByText('Start call').click();
-    await other.getByText('Answer',{exact:true}).click({timeout:13000});
-    await expect.poll(()=>answer.startsWith('v=0'),{timeout:13000}).toBe(true);
-    if(process.env.TEST_RTC_NETWORK)await expect(page.locator('.chat-media [role=status]')).toHaveText('Connected',{timeout:20000});
-    await page.locator('.chat-media [data-mute]').click();
-    await page.locator('.chat-media [data-dismiss]').click();
-    await expect(other.locator('.chat-media')).toHaveCount(0);
-  }
-});
-
 test('full screen conversation, reply and retry',async({page})=>{
   const posts=['Did you set up your travel vault?','Yes! I just made my first deposit.','When does it unlock?','The first week of June.','Time to plan the trip ✈️','Exactly. Let’s check in every Friday.','Deal 🤝'].map((text,i)=>({id:String(i+1),text,mine:i%2===1,seen:true,sent:new Date(2026,11,28,15,i*3+(i>3?65:0)).toISOString()}));
   await page.addInitScript(()=>{
@@ -277,13 +209,17 @@ test('full screen conversation, reply and retry',async({page})=>{
       expect(b.clientId).toBe(clientId);
       posts.push({id:'8',text:b.text,mine:true,seen:false,sent:new Date().toISOString()});
     }
-    return {json:{handle:'demo',contacts:[{handle:'amara',state:'accepted',id:'1'}],unread:0,requests:0,posts,ring:null}};
+    return {json:{handle:'demo',contacts:[{handle:'amara',state:'accepted',id:'1'}],unread:0,requests:0,posts,ring:{id:"1",mine:false,video:true,answered:false}}};
   });
   await realVault(page,true);
   await page.goto('/#friends');
   await page.locator('[data-act=open-chat]').click();
   await page.locator('[data-chat=open]').click();
   await expect(page.locator('.thread article')).toHaveCount(7);
+  await expect(page.locator('.thread header button')).toHaveCount(2);
+  await expect(page.locator('.thread .composer button')).toHaveCount(1);
+  await expect(page.locator('.chat-media, .thread audio, .thread video, .thread input[type=file]')).toHaveCount(0);
+  await expect(page.locator('.thread [aria-label=Send]')).toBeHidden();
   await page.evaluate(()=>document.documentElement.dataset.theme='dark');
   await page.locator('[data-post="7"] .bubble').click();
   await page.locator('[data-post="7"] [data-chat=reply]').click();

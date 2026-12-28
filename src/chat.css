@@ -45,24 +45,12 @@ dialog.chat-box[open]{display:flex;flex-direction:column;height:min(720px,92dvh)
 .chat-box .chat-person button[data-chat=open]{min-width:108px}
 .chat-box label{overflow:hidden}
 .chat-box section>h2{text-align:center}
-.chat-tools,.chat-media div:not([hidden]){display:flex;align-items:center;justify-content:space-around;gap:4px;flex-wrap:wrap}
-.chat-tools{margin:-8px 0 5px}
-.chat-box article button[data-chat=download]{background:var(--card);border-radius:18px;padding:5px 15px;margin-left:8px}
-.chat-media label,.chat-media div button,.chat-media a{display:block;position:relative;overflow:hidden;padding:13px;background:var(--field);border-radius:22px;margin:9px 0;font-size:15px;cursor:pointer}
-.chat-media label:focus-within{outline:2px solid #246aff}
-.chat-media input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
-.chat-media img,.chat-media video,.chat-media audio{max-width:100%;max-height:36dvh;border-radius:18px}
-.chat-media video[muted]{max-height:14dvh}
-.chat-media .pill{margin-top:10px}
-.chat-media [hidden]{display:none!important}
-.chat-media p{overflow-wrap:anywhere}
 body:has(.thread[open]){overflow:hidden}
 dialog.chat-box.thread[open]{position:fixed;inset:var(--offset,0) 0 auto;margin:0 auto;width:100%;max-width:720px;height:var(--vh,100dvh);max-height:none;animation:none;border-radius:0;background:light-dark(white,black);--receive:light-dark(#ececef,#26262a);--blue:light-dark(#0966e6,#1071ec)}
 .thread header{position:relative;min-height:104px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;border:none}
-.thread header>div{display:flex;gap:5px}
 .thread svg{width:23px;height:23px;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
-.thread header button:not(.identity),.thread .entry>button{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:var(--receive);color:var(--ink)}
-.thread header .identity{position:absolute;left:50%;transform:translateX(-50%);display:grid;justify-items:center;gap:4px;color:inherit;max-width:calc(100% - 210px);padding:0}
+.thread header button:not(.identity){display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:var(--receive);color:var(--ink)}
+.thread header .identity{position:absolute;left:50%;transform:translateX(-50%);display:grid;justify-items:center;gap:4px;color:inherit;max-width:calc(100% - 128px);padding:0}
 .thread .identity span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;background:var(--receive);border-radius:20px;padding:4px 10px}
 .thread .identity i,.thread .identity canvas{width:48px;height:48px;font-size:21px}
 .thread section{padding:0 18px 10px;overscroll-behavior:contain;overflow-anchor:none}
@@ -83,12 +71,10 @@ dialog.chat-box.thread[open]{position:fixed;inset:var(--offset,0) 0 auto;margin:
 .thread .entry form{flex:1;min-width:0;background:transparent;border:1px solid var(--line);padding:4px 4px 4px 14px;gap:4px}
 .thread .entry textarea{font:inherit;font-size:16px;line-height:22px;resize:none;background:none;border:0;outline:0;color:inherit;width:100%;min-width:0;padding:5px 0;max-height:126px}
 .thread .entry form button{padding:0;width:33px;height:33px;min-width:0;min-height:0;background:var(--blue)}
-.thread .entry form [data-chat=record]{background:none;color:var(--soft)}
-.thread .entry form:not(.has-text) button[type=submit],.thread .entry form.has-text [data-chat=record]{display:none}
+.thread .entry form:not(.has-text) button[type=submit]{display:none}
 .thread .reply-preview:not(:empty){display:flex;align-items:center;justify-content:space-between;font-size:13px;border-left:3px solid var(--blue);padding-left:10px;margin:0 0 9px;overflow-wrap:anywhere}
 .thread .writing:not([hidden]){display:flex;gap:4px;margin-left:18px;background:var(--receive);border-radius:16px;padding:11px;width:fit-content}
 .thread .writing i{width:7px;height:7px;background:var(--soft)}
-.chat-media canvas{max-width:100%}
 @media(prefers-reduced-motion:no-preference){
 .thread .arrive{animation:bubble-in .2s ease-out}
 .thread .writing i{animation:typing .8s infinite alternate}

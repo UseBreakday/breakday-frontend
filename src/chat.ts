@@ -1,5 +1,4 @@
 import { config } from './config';
-import {mediaControls,type Ring} from './chat-media';
 import { call, SignedOut } from './api';
 import { ask, esc, say } from './dom';
 import './chat.css';
@@ -8,7 +7,7 @@ import { prefs } from './prefs';
 interface Person {handle:string; photo:string|null}
 interface Contact extends Person {preview?:string;id:string;state:'accepted'|'pending'|'blocked';incoming:boolean;unread:number}
 interface List extends Person {contacts:Contact[]}
-interface Post {seen?:boolean;reply?:string;mime?:string;id:string;mine:boolean;text:string;reaction:string|null;sent:string}
+interface Post {seen?:boolean;reply?:string;id:string;mine:boolean;text:string;reaction:string|null;sent:string}
 const api = <T=unknown>(action:string, fields:object={}) => call<T>('POST','/chat',{action,...fields});
 const button = (action:string,title:string) => `<button type="button" data-chat="${action}">${title}</button>`;
 const face = (p:Person) => p.photo ? '<canvas width="48" height="48"></canvas>' : `<i>${esc(p.handle[0]?.toUpperCase())}</i>`;
@@ -91,10 +90,9 @@ export function openChat() {
   box.showModal();
   let current:Contact|undefined, contacts:Contact[]=[], busy=false, last='', timer=0;
   let previews=false;
-  const media=mediaControls(status,refresh);
   const leave=()=>box.close();
   window.addEventListener('hashchange',leave);
-  box.onclose=()=>{resetThread();viewport?.removeEventListener('resize',resize);viewport?.removeEventListener('scroll',resize);media.close();clearInterval(timer);window.removeEventListener('hashchange',leave);box.remove();checked=0;if(owner)updateSocial(owner)};
+  box.onclose=()=>{resetThread();viewport?.removeEventListener('resize',resize);viewport?.removeEventListener('scroll',resize);clearInterval(timer);window.removeEventListener('hashchange',leave);box.remove();checked=0;if(owner)updateSocial(owner)};
   const form=(action:string,label:string)=>`<form data-task="${action}"><input required aria-label="${label}" placeholder="${action==='send'?'Message…':'Username'}" autocomplete="off" maxlength="${action==='send'?1000:21}" ${action==='send'?'':'autocapitalize="none" spellcheck="false"'}><button>${label}</button></form>`;
   let events:EventSource|undefined,typingTimer=0,typed=0,replyId:string|undefined;
   let thread:Post[]=[];
@@ -175,13 +173,10 @@ export function openChat() {
     box.classList.add('thread');resize();
     const icon=(name:string,label:string,path:string)=>`<button aria-label="${label}" data-chat="${name}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="${path}"/></svg></button>`;
     header.innerHTML=icon('back','Back','M15 5l-7 7 7 7')+
-      '<button class="identity" data-chat="info">'+face(c)+'<span>@'+esc(c.handle)+' ›</span></button><div>'+
-      icon('voice','Voice call','M4 3h4l2 5-3 2q2 5 7 7l2-3 5 2v4q-1 2-5 1Q4 18 3 6Z')+
-      icon('video','Video call','M4 6h10q2 0 2 2v8q0 2-2 2H4q-2 0-2-2V8q0-2 2-2M16 10l6-4v12l-6-4')+'</div>';
+      '<button class="identity" data-chat="info">'+face(c)+'<span>@'+esc(c.handle)+' ›</span></button>';
     paint(header,c);
-    foot.innerHTML='<div class="reply-preview"></div><div class="entry">'+icon('attach','Attachments','M12 4v16M4 12h16')+
+    foot.innerHTML='<div class="reply-preview"></div><div class="entry">'+
       '<form data-task="send"><textarea maxlength="1000" rows="1" aria-label="Message" placeholder="Message"></textarea>'+
-      icon('record','Record voice note','M3 10v4M7 6v12M12 3v18M17 7v10M21 10v4').replace('<button ','<button type="button" ')+
       '<button aria-label="Send" type="submit"><svg viewBox="0 0 24 24"><path d="M12 20V4M5 11l7-7 7 7"/></svg></button></form></div>';
     area.insertAdjacentHTML('afterend','<span class="writing" hidden aria-label="Typing"><i></i><i></i><i></i></span>');
     subscribe(c.id);
@@ -214,9 +209,7 @@ export function openChat() {
       foot.innerHTML='';
       return;
     }
-    const {posts,ring}=await api<{posts:Post[];ring:Ring|null}>('thread',{pair:current.id});
-    if(!box.open)return;
-    await media.sync(current.id,current.handle,ring);
+    const {posts}=await api<{posts:Post[]}>('thread',{pair:current.id});
     if(!box.open)return;
     const unread=posts.findLast(p=>!p.mine&&!p.seen);
     const mark=async()=>{
@@ -241,7 +234,7 @@ export function openChat() {
         const divider=split(p,prev)?'<time>'+esc(new Date(p.sent).toLocaleString([],{weekday:'short',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}))+'</time>':'';
         const tail=!next||next.mine!==p.mine||split(next,p);
         return divider+`<article data-post="${p.id}" class="${p.mine?'outgoing':''} ${tail?'tail':''} ${!first&&!old.has(p.id)?'arrive':''}">
-          <div tabindex="0" role="button" aria-label="Message actions" class="bubble">${ref?'<blockquote>'+esc(ref.text.slice(0,90))+'</blockquote>':''}${esc(p.text)}${p.mime?button('download',p.mime.startsWith('audio/')?'Play':'View'):''}${p.reaction?'<b>'+esc(p.reaction)+'</b>':''}</div>
+          <div tabindex="0" role="button" aria-label="Message actions" class="bubble">${ref?'<blockquote>'+esc(ref.text.slice(0,90))+'</blockquote>':''}${esc(p.text)}${p.reaction?'<b>'+esc(p.reaction)+'</b>':''}</div>
           <details ${opened===p.id?'open':''}><summary>Message options</summary>${button('reply','Reply')}
           ${p.mine?button('delete','Delete for both'):['❤️','🔥','👏','👍'].map(r=>button('react',r)).join('')+(p.reaction?button('unreact','Undo'):'')+button('report','Report')}</details>
           ${p===latest?'<small>'+(p.seen?'Read':'Sent')+'</small>':''}</article>`;
@@ -257,7 +250,6 @@ export function openChat() {
   let polling:Promise<void>|undefined;
   function failure(e:unknown) {
     if(!box.open)return;
-    if(e instanceof Error&&e.message.includes('Conversation unavailable'))media.close();
     if(e instanceof SignedOut) {box.close();say('Sign in again to open chat.');return}
     const message=e instanceof Error?e.message:'Please try again.';
     if(current && message==='Conversation unavailable.') {
@@ -378,9 +370,6 @@ export function openChat() {
           return;
         }
         if(action==='reply'){quote(post);b.closest('details')!.open=false;return}
-        if(action==='record'||action==='attach')return media.attach(pair,action==='record');
-        if(action==='download'&&post)return media.download(pair,post);
-        if(action==='voice'||action==='video')return media.dial(pair,current.handle,action==='video');
       }
       if(action==='previews'){previews=!previews;last='';await refresh();return}
       const titles:Record<string,string>={block:'Block this account?',remove:'End this connection?',report:'Report this message?',delete:'Delete this message?'};
