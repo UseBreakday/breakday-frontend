@@ -82,12 +82,33 @@ function plan(): void {
   lens($('#plan-sky'), { R: 0.29, glow: 0.22 + size, spread: 0.12 + 0.72 * size, ticks: 1, lit: days / 365 });
 }
 
+// Follow the scroll gesture. Clamp Safari bounce at both ends.
+let lastY = 0, travel = 0;
+function followScroll(reset = false): void {
+  const bar = $('#bar');
+  const end = Math.max(0, document.documentElement.scrollHeight - innerHeight);
+  const y = Math.max(0, Math.min(scrollY, end));
+  const delta = y - lastY;
+  lastY = y;
+  if (reset || y < 72 || end - y < 8) {
+    travel = 0;
+    bar.classList.remove('tucked');
+    return;
+  }
+  if (delta * travel < 0) travel = 0;
+  travel += delta;
+  if (travel > 36) bar.classList.add('tucked');
+  if (travel < -10) bar.classList.remove('tucked');
+}
+
 export function showHome(): void {
+  followScroll(true);
   plan();
   lens($('#end-sky'), { R: phone() ? 0.62 : 0.44, cy: 0.03 });
   scrub();
 }
 export function startHome(): void {
+  addEventListener("scroll", () => { if (document.body.dataset.view === "home") followScroll(); }, { passive: true });
   addEventListener('scroll', scrub, { passive: true });
   week().addEventListener('input', plan);
   length().addEventListener('input', plan);

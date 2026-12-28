@@ -261,3 +261,15 @@ dialog .facts{margin:14px 0 6px;text-align:left}dialog .facts dd{overflow-wrap:a
 @keyframes goal-turn{0%{transform:none}15%{transform:rotateY(0deg) translateY(-8px) scale(1.045)}75%{opacity:1;transform:rotateY(360deg) translateY(0) scale(1.04)}100%{transform:rotateY(360deg) translateY(0) scale(.72);opacity:0}}
 @keyframes goal-shine{from{transform:translateX(-110%)}to{transform:translateX(110%)}}
 @media(prefers-reduced-motion:reduce){.goal-card{transition:none}}
+
+/* Keep navigation anchored during setup and reveal keyboard focus immediately. */
+body[data-view="home"] #bar {
+  transition: transform .24s cubic-bezier(.22,.75,.3,1), background .25s, color .25s;
+}
+body[data-view="home"] #bar.tucked:not(:focus-within) {
+  transform: translate(-50%,calc(-100% - 24px - env(safe-area-inset-top)));
+}
+body[data-view="home"] #bar:focus-within {transition:none}
+@media (prefers-reduced-motion:reduce) {
+  body[data-view="home"] #bar {transition:none}
+}
