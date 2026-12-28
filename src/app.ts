@@ -255,9 +255,9 @@ function bar(): void {
   walletButton.setAttribute('aria-label', store.sample ? 'Join Breakday' : 'Your wallet');
   if (!store.sample) {
     const hint = document.createElement('small');
-    hint.textContent = loaded && store.wallet === null ? 'Unavailable' : 'Practice funds';
+    hint.textContent = loaded && store.wallet === null ? 'Unavailable' : 'Test funds';
     walletButton.prepend(hint);
-    walletButton.setAttribute('aria-description', loaded && store.wallet === null ? 'Balance unavailable' : 'Practice funds · ' + amount);
+    walletButton.setAttribute('aria-description', loaded && store.wallet === null ? 'Balance unavailable' : 'Test funds · ' + amount);
   } else walletButton.removeAttribute('aria-description');
   $('#chip').hidden = !(store.sample && view !== 'home' && view !== 'founding' && view !== 'friend' && !(view === 'new' && draft.live));
   $('#nav-me').innerHTML = avatar('sm');

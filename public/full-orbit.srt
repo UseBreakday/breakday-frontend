@@ -40,7 +40,7 @@ They cancelled that request and withdrew all seven at maturity. You can check th
 
 11
 00:01:23,000 --> 00:01:31,000
-The next step is independent review before a limited launch. For now, Breakday uses practice funds only.
+The next step is independent review before a limited launch. For now, Breakday uses test funds only.
 
 12
 00:01:32,000 --> 00:01:39,000

@@ -160,7 +160,7 @@ function draw(canvas: HTMLCanvasElement, finished: boolean) {
   c.fillStyle = '#fff'; c.font = 'bold 46px sans-serif'; c.fillText('Breakday',64,96);
   c.font = 'bold 88px sans-serif'; c.fillText(finished ? 'I reached' : 'I started',64,410);
   c.fillText(finished ? 'my savings day.' : 'a savings vault.',64,508);
-  c.font = '32px sans-serif'; c.fillText('Founding 100    /    Stellar Testnet    /    Practice funds',64,650);
+  c.font = '32px sans-serif'; c.fillText('Founding 100    /    Stellar Testnet    /    Test funds',64,650);
 }
 async function share(canvas: HTMLCanvasElement) {
   const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve));
