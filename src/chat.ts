@@ -1,3 +1,5 @@
+import { config } from './config';
+import {mediaControls,type Ring} from './chat-media';
 import { call, SignedOut } from './api';
 import { ask, esc, say } from './dom';
 import './chat.css';
@@ -6,7 +8,7 @@ import { prefs } from './prefs';
 interface Person {handle:string; photo:string|null}
 interface Contact extends Person {preview?:string;id:string;state:'accepted'|'pending'|'blocked';incoming:boolean;unread:number}
 interface List extends Person {contacts:Contact[]}
-interface Post {id:string;mine:boolean;text:string;reaction:string|null;sent:string}
+interface Post {seen?:boolean;reply?:string;mime?:string;id:string;mine:boolean;text:string;reaction:string|null;sent:string}
 const api = <T=unknown>(action:string, fields:object={}) => call<T>('POST','/chat',{action,...fields});
 const button = (action:string,title:string) => `<button type="button" data-chat="${action}">${title}</button>`;
 const face = (p:Person) => p.photo ? '<canvas width="48" height="48"></canvas>' : `<i>${esc(p.handle[0]?.toUpperCase())}</i>`;
@@ -89,10 +91,101 @@ export function openChat() {
   box.showModal();
   let current:Contact|undefined, contacts:Contact[]=[], busy=false, last='', timer=0;
   let previews=false;
+  const media=mediaControls(status,refresh);
   const leave=()=>box.close();
   window.addEventListener('hashchange',leave);
-  box.onclose=()=>{clearInterval(timer);window.removeEventListener('hashchange',leave);box.remove();checked=0;if(owner)updateSocial(owner)};
+  box.onclose=()=>{resetThread();viewport?.removeEventListener('resize',resize);viewport?.removeEventListener('scroll',resize);media.close();clearInterval(timer);window.removeEventListener('hashchange',leave);box.remove();checked=0;if(owner)updateSocial(owner)};
   const form=(action:string,label:string)=>`<form data-task="${action}"><input required aria-label="${label}" placeholder="${action==='send'?'Message…':'Username'}" autocomplete="off" maxlength="${action==='send'?1000:21}" ${action==='send'?'':'autocapitalize="none" spellcheck="false"'}><button>${label}</button></form>`;
+  let events:EventSource|undefined,typingTimer=0,typed=0,replyId:string|undefined;
+  let thread:Post[]=[];
+  const viewport=window.visualViewport;
+  function resize(){
+    const bottom=area.scrollHeight-area.scrollTop-area.clientHeight<64;
+    box.style.setProperty('--vh',(viewport?.height??innerHeight)+'px');
+    box.style.setProperty('--offset',(viewport?.offsetTop??0)+'px');
+    if(bottom)area.scrollTop=area.scrollHeight;
+  }
+  viewport?.addEventListener('resize',resize);
+  viewport?.addEventListener('scroll',resize);
+  function resetThread(){
+    events?.close();events=undefined;replyId=undefined;thread=[];typed=0;
+    clearTimeout(typingTimer);box.classList.remove('thread');
+    box.querySelector('.writing')?.remove();
+  }
+  function subscribe(pair:string){
+    if(!window.EventSource)return;
+    const stream=new EventSource(config.apiUrl+'/v1/chat/events/'+pair,{withCredentials:true});
+    events=stream;
+    stream.onmessage=e=>{
+      if(current?.id!==pair||!box.open)return;
+      if(e.data==='typing'){
+        const dots=box.querySelector<HTMLElement>('.writing');
+        if(!dots)return;
+        dots.hidden=false;
+        clearTimeout(typingTimer);typingTimer=window.setTimeout(()=>dots.hidden=true,3400);
+      }else if(!busy&&!polling&&!document.hidden){
+        polling=refresh().catch(failure).finally(()=>{polling=undefined});
+      }
+    };
+    stream.onerror=()=>{if(stream.readyState===EventSource.CLOSED)stream.close()};
+  }
+  function quote(id?:string){
+    const ref=thread.find(p=>p.id===id);
+    replyId=ref?.id;
+    const preview=foot.querySelector<HTMLElement>('.reply-preview')!;
+    preview.innerHTML=ref?'<span>Replying to '+(ref.mine?'yourself':'@'+esc(current?.handle||''))+'<br>'+esc(ref.text.slice(0,65))+'</span>'+button('cancel-reply','×'):'';
+    foot.querySelector('textarea')?.focus();
+  }
+  let suppress=0,hold=0,x=0,y=0,target:HTMLElement|null=null;
+  function reveal(el:HTMLElement){
+    const menu=el.querySelector('details');
+    if(menu){menu.open=true;menu.scrollIntoView({block:'nearest'})}
+  }
+  area.onpointerdown=e=>{
+    target=(e.target as Element).closest<HTMLElement>('article[data-post]');
+    if(!target||(e.target as Element).closest('button,details')){target=null;return}
+    x=e.clientX;y=e.clientY;
+    hold=window.setTimeout(()=>{if(target){suppress=Date.now()+500;reveal(target)}target=null},480);
+  };
+  area.onpointermove=e=>{
+    if(Math.abs(e.clientX-x)>8||Math.abs(e.clientY-y)>8)clearTimeout(hold);
+    if(Math.abs(e.clientY-y)>30)target=null;
+  };
+  area.onpointercancel=()=>{clearTimeout(hold);target=null};
+  area.onpointerup=e=>{
+    clearTimeout(hold);
+    if(target&&e.clientX-x>55&&Math.abs(e.clientY-y)<30)quote(target.dataset.post);
+    target=null;
+  };
+  area.oncontextmenu=e=>{
+    const el=(e.target as Element).closest<HTMLElement>('article[data-post]');
+    if(el){e.preventDefault();reveal(el)}
+  };
+  box.onkeydown=e=>{
+    if(e.target instanceof HTMLElement&&e.target.matches('.bubble')&&['Enter',' '].includes(e.key)){e.preventDefault();e.target.click();return}
+    if(e.target instanceof HTMLTextAreaElement&&e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&matchMedia('(pointer:fine)').matches){
+      e.preventDefault();e.target.form?.requestSubmit();
+    }
+  };
+  function compose(t:HTMLTextAreaElement){
+    t.style.height='auto';t.style.height=Math.min(126,t.scrollHeight)+'px';
+    t.form!.classList.toggle('has-text',!!t.value.trim());
+  }
+  function mount(c:Contact){
+    box.classList.add('thread');resize();
+    const icon=(name:string,label:string,path:string)=>`<button aria-label="${label}" data-chat="${name}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="${path}"/></svg></button>`;
+    header.innerHTML=icon('back','Back','M15 5l-7 7 7 7')+
+      '<button class="identity" data-chat="info">'+face(c)+'<span>@'+esc(c.handle)+' ›</span></button><div>'+
+      icon('voice','Voice call','M4 3h4l2 5-3 2q2 5 7 7l2-3 5 2v4q-1 2-5 1Q4 18 3 6Z')+
+      icon('video','Video call','M4 6h10q2 0 2 2v8q0 2-2 2H4q-2 0-2-2V8q0-2 2-2M16 10l6-4v12l-6-4')+'</div>';
+    paint(header,c);
+    foot.innerHTML='<div class="reply-preview"></div><div class="entry">'+icon('attach','Attachments','M12 4v16M4 12h16')+
+      '<form data-task="send"><textarea maxlength="1000" rows="1" aria-label="Message" placeholder="Message"></textarea>'+
+      icon('record','Record voice note','M3 10v4M7 6v12M12 3v18M17 7v10M21 10v4').replace('<button ','<button type="button" ')+
+      '<button aria-label="Send" type="submit"><svg viewBox="0 0 24 24"><path d="M12 20V4M5 11l7-7 7 7"/></svg></button></form></div>';
+    area.insertAdjacentHTML('afterend','<span class="writing" hidden aria-label="Typing"><i></i><i></i><i></i></span>');
+    subscribe(c.id);
+  }
   async function refresh() {
     if(!current) {
       const me=await api<List>('list',previews&&!prefs.hideBalance?{text:'preview'}:{});
@@ -121,30 +214,54 @@ export function openChat() {
       foot.innerHTML='';
       return;
     }
-    const {posts}=await api<{posts:Post[]}>('thread',{pair:current.id});
-    if(!box.open || last===JSON.stringify(posts)) return;
+    const {posts,ring}=await api<{posts:Post[];ring:Ring|null}>('thread',{pair:current.id});
+    if(!box.open)return;
+    await media.sync(current.id,current.handle,ring);
+    if(!box.open)return;
+    const unread=posts.findLast(p=>!p.mine&&!p.seen);
+    const mark=async()=>{
+      if(current&&unread&&!document.hidden&&box.open&&area.scrollHeight-area.scrollTop-area.clientHeight<60)
+        await api('read',{pair:current.id,post:unread.id});
+    };
+    if(last===JSON.stringify(posts))return mark();
     const first=!last, bottom=area.scrollHeight-area.scrollTop-area.clientHeight<60;
-    if(first) {
-      header.innerHTML=button('back','‹ Back')+'<strong>@'+esc(current.handle)+'</strong>'+close;
-      foot.innerHTML=form('send','Send');
-    }
+    if(first)mount(current);
     const y=area.scrollTop;
-    area.innerHTML='<details><summary>Chat settings</summary>'+button('block','Block')+button('remove','Remove friend')+'</details><p>Encrypted on the server · Never share wallet secrets</p>'+
-      (posts.length===100?'<p>Latest 100 messages</p>':'')+
-      posts.map(p=>`<article data-post="${p.id}" class="${p.mine?'outgoing':''}"><div>${esc(p.text)}</div>
-        <details><summary>${esc(p.reaction||'')} ${new Date(p.sent).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})} ·•••</summary>
-        ${p.mine?button('delete','Delete for both'):['❤️','🔥','👏','👍'].map(r=>button('react',r)).join('')+(p.reaction?button('unreact','Undo'):'')+button('report','Report')}</details></article>`).join('');
+    const anchor=!bottom?Array.from(area.querySelectorAll<HTMLElement>('article[data-post]')).find(el=>el.getBoundingClientRect().bottom>area.getBoundingClientRect().top):undefined;
+    const top=anchor?.getBoundingClientRect().top??0;
+    const old=new Set(thread.map(p=>p.id));
+    const opened=area.querySelector('details[open]')?.closest<HTMLElement>('article')?.dataset.post;
+    thread=posts;
+    const stamp=(p:Post)=>new Date(p.sent).getTime();
+    const split=(p:Post,prev?:Post)=>!prev||stamp(p)-stamp(prev)>900000||new Date(p.sent).toDateString()!==new Date(prev.sent).toDateString();
+    const latest=posts.findLast(p=>p.mine);
+    area.innerHTML=(posts.length===100?'<p>Latest 100 messages</p>':'')+
+      posts.map((p,i)=>{
+        const prev=posts[i-1],next=posts[i+1],ref=posts.find(r=>r.id===p.reply);
+        const divider=split(p,prev)?'<time>'+esc(new Date(p.sent).toLocaleString([],{weekday:'short',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}))+'</time>':'';
+        const tail=!next||next.mine!==p.mine||split(next,p);
+        return divider+`<article data-post="${p.id}" class="${p.mine?'outgoing':''} ${tail?'tail':''} ${!first&&!old.has(p.id)?'arrive':''}">
+          <div tabindex="0" role="button" aria-label="Message actions" class="bubble">${ref?'<blockquote>'+esc(ref.text.slice(0,90))+'</blockquote>':''}${esc(p.text)}${p.mime?button('download',p.mime.startsWith('audio/')?'Play':'View'):''}${p.reaction?'<b>'+esc(p.reaction)+'</b>':''}</div>
+          <details ${opened===p.id?'open':''}><summary>Message options</summary>${button('reply','Reply')}
+          ${p.mine?button('delete','Delete for both'):['❤️','🔥','👏','👍'].map(r=>button('react',r)).join('')+(p.reaction?button('unreact','Undo'):'')+button('report','Report')}</details>
+          ${p===latest?'<small>'+(p.seen?'Read':'Sent')+'</small>':''}</article>`;
+      }).join('');
     area.scrollTop=first||bottom?area.scrollHeight:y;
-    if(posts.length && !document.hidden && box.open) await api('read',{pair:current.id,post:posts.at(-1)!.id});
+    if(anchor&&!first){
+      const same=area.querySelector('[data-post="'+anchor.dataset.post+'"]');
+      if(same)area.scrollTop+=same.getBoundingClientRect().top-top;
+    }
     last=JSON.stringify(posts);
+    await mark();
   }
   let polling:Promise<void>|undefined;
   function failure(e:unknown) {
     if(!box.open)return;
+    if(e instanceof Error&&e.message.includes('Conversation unavailable'))media.close();
     if(e instanceof SignedOut) {box.close();say('Sign in again to open chat.');return}
     const message=e instanceof Error?e.message:'Please try again.';
     if(current && message==='Conversation unavailable.') {
-      current=undefined;last='';area.replaceChildren();foot.replaceChildren();
+      current=undefined;resetThread();last='';area.replaceChildren();foot.replaceChildren();
       header.innerHTML='<strong>Friends &amp; chat</strong>'+close;
     }
     if(status.textContent==='Sending…'){
@@ -163,9 +280,29 @@ export function openChat() {
     } catch(e) { failure(e) }
     finally {busy=false;buttons.forEach(b=>b.disabled=false)}
   }
+  let failed:{pair:string;text:string;clientId:string;post?:string}|undefined;
+  async function deliver(payload:NonNullable<typeof failed>){
+    if(!current||current.id!==payload.pair)return;
+    failed=undefined;
+    status.textContent='';
+    const optimistic=document.createElement('article');
+    optimistic.className='outgoing tail arrive';
+    optimistic.innerHTML='<div class="bubble">'+esc(payload.text)+'</div><small>Sending…</small>';
+    area.append(optimistic);area.scrollTop=area.scrollHeight;
+    try{await api('send',payload)}
+    catch(e){
+      optimistic.remove();
+      if(e instanceof SignedOut)throw e;
+      failed=payload;
+      status.innerHTML='Send unconfirmed. '+button('resend','Retry')+button('discard','Dismiss');
+      return;
+    }
+    optimistic.querySelector('small')!.textContent='Sent';
+    await refresh();
+  }
   box.onsubmit=e=>{
     e.preventDefault();
-    const f=e.target as HTMLFormElement, input=f.querySelector('input')!, action=f.dataset.task!, value=input.value.trim();
+    const f=e.target as HTMLFormElement, input=f.querySelector<HTMLInputElement|HTMLTextAreaElement>('input,textarea')!, action=f.dataset.task!, value=input.value.trim();
     const handle=value.replace(/^@/,'').toLowerCase();
     if(action!=='send' && !/^[a-z][a-z0-9_]{2,19}$/.test(handle)){
       status.textContent='Use 3–20 letters, numbers or underscores. Start with a letter.';
@@ -173,6 +310,12 @@ export function openChat() {
     }
     if(!value){status.textContent='Type a message first.';input.focus();return}
     const target=current?.id;
+    if(action==='send'&&target&&input instanceof HTMLTextAreaElement){
+      if(busy||failed)return;
+      const payload={pair:target,text:value,post:replyId,clientId:crypto.randomUUID()};
+      input.value='';compose(input);quote();
+      void run(()=>deliver(payload));return;
+    }
     void run(async()=>{
       status.textContent='';
       if(target!==current?.id || !f.isConnected)return;
@@ -186,6 +329,13 @@ export function openChat() {
   };
   box.oninput=e=>{
     const search=e.target as HTMLInputElement;
+    if(e.target instanceof HTMLTextAreaElement&&current){
+      compose(e.target);
+      if(e.target.value.trim()&&Date.now()-typed>4000){
+        typed=Date.now();void api('typing',{pair:current.id}).catch(()=>{});
+      }
+      return;
+    }
     if(!search.matches('.filter-friends'))return;
     const value=search.value.toLowerCase().trim().replace(/^@/,'');
     area.querySelectorAll<HTMLElement>('[data-pair]').forEach((el,i)=>el.hidden=!contacts[i]!.handle.includes(value));
@@ -196,7 +346,19 @@ export function openChat() {
   };
   box.onclick=e=>{
     const b=(e.target as Element).closest('button'), action=b?.dataset.chat;
-    if(!b||!action)return;
+    if(!b||!action){
+      const el=(e.target as Element).closest<HTMLElement>('.bubble')?.closest<HTMLElement>('article[data-post]');
+      if(el){
+        const detail=el.querySelector('details')!;
+        if(Date.now()<suppress)return;
+        if(detail.open)detail.open=false;else reveal(el);
+      }
+      return;
+    }
+    if(action==='resend'&&failed){const data=failed;void run(()=>deliver(data));return}
+    if(failed&&action!=='discard'&&action!=='back'&&action!=='close')return;
+    if(action==='discard'){failed=undefined;status.textContent='';return}
+    if(action==='cancel-reply'){quote();return}
     if(action==='close')return leave();
     if(action==='retry')return void run(async()=>{status.textContent='';await refresh()});
 
@@ -206,6 +368,20 @@ export function openChat() {
     const post=b.closest<HTMLElement>('[data-post]')?.dataset.post;
     void run(async()=>{
       if(!b.isConnected)return;
+      if(current&&pair){
+        if(action==='info'){
+          const pick=await ask('<h2>@'+esc(current.handle)+'</h2><p>Messages are encrypted on the server. Never share wallet secrets.</p><div class="st"><button class="pill soft full" data-x="remove">Remove friend</button><button class="pill soft full" data-x="block">Block</button><button class="pill dark full" data-x="no">Done</button></div>');
+          if(pick==='block'||pick==='remove'){
+            const ok=await ask('<h2>Delete this conversation?</h2><p>This removes chat history for both people.</p><button class="pill soft full" data-x="no">Cancel</button><button class="pill dark full" data-x="yes">'+(pick==='block'?'Block':'Remove friend')+'</button>');
+            if(ok==='yes'&&box.open){await api(pick,{pair});current=undefined;resetThread();last='';await refresh()}
+          }
+          return;
+        }
+        if(action==='reply'){quote(post);b.closest('details')!.open=false;return}
+        if(action==='record'||action==='attach')return media.attach(pair,action==='record');
+        if(action==='download'&&post)return media.download(pair,post);
+        if(action==='voice'||action==='video')return media.dial(pair,current.handle,action==='video');
+      }
       if(action==='previews'){previews=!previews;last='';await refresh();return}
       const titles:Record<string,string>={block:'Block this account?',remove:'End this connection?',report:'Report this message?',delete:'Delete this message?'};
       if(titles[action]){
@@ -215,13 +391,14 @@ export function openChat() {
       }
       status.textContent='';
       if(action==='open'||action==='back'){
+        failed=undefined;
         current=action==='open'?contacts.find(c=>c.id===pair):undefined;
-        last='';area.replaceChildren();foot.replaceChildren();
+        resetThread();last='';area.replaceChildren();foot.replaceChildren();
       } else if(action==='clear') await api('photo',{photo:''});
       else {
         await api(action==='unreact'?'react':action,{pair,post,text:action==='react'?b.textContent:''});
         if(action==='report')status.textContent='Report saved.';
-        if(['remove','block'].includes(action)){current=undefined; last='';area.replaceChildren();foot.replaceChildren()}
+        if(['remove','block'].includes(action)){current=undefined; resetThread();last='';area.replaceChildren();foot.replaceChildren()}
       }
       await refresh();
     });
