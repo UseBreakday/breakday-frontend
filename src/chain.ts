@@ -1,6 +1,6 @@
 import {
   Account, Address, Asset, BASE_FEE, Contract, Memo as StellarMemo, StrKey, nativeToScVal, Operation, rpc, scValToNative,
-  TransactionBuilder, type Transaction, type xdr,
+  Keypair, TransactionBuilder, type Transaction, xdr,
 } from '@stellar/stellar-sdk';
 import { config } from './config';
 import { UNIT } from './money';
@@ -92,13 +92,13 @@ export function toVault(raw: Record<string, unknown>, second = false): Vault {
 export class ChainStore implements Store {
   readonly sample = false;
   readonly address: string;
-  wallet = 0n;
-  state: WalletState = 'ready';
+  wallet: bigint | null = null;
+  state: WalletState = 'unavailable';
   vaults: Vault[] = [];
   gifts: Gift[] = [];
   private readonly me: xdr.ScVal;
 
-  constructor(private readonly signer: Signer, private readonly server: Pick<rpc.Server, 'getAccount' | 'simulateTransaction' | 'prepareTransaction' | 'sendTransaction' | 'getTransaction'> = new rpc.Server(config.rpcUrl), private readonly pause = (ms: number): Promise<void> => new Promise(r => { setTimeout(r, ms); })) {
+  constructor(private readonly signer: Signer, private readonly server: Pick<rpc.Server, 'getLedgerEntries' | 'getAccount' | 'simulateTransaction' | 'prepareTransaction' | 'sendTransaction' | 'getTransaction'> = new rpc.Server(config.rpcUrl), private readonly pause = (ms: number): Promise<void> => new Promise(r => { setTimeout(r, ms); })) {
     this.address = signer.address;
     this.me = new Address(signer.address).toScVal();
   }
@@ -183,7 +183,12 @@ export class ChainStore implements Store {
   }
 
   async refresh() {
-    const [first, second, gifts] = await Promise.all([this.pages(config.contractId, 'count', 'list'), this.pages(config.vaultsId, 'count', 'list'), this.pages(config.vaultsId, 'count_gifts', 'list_gifts'), this.readWallet()]);
+    const [first, second, gifts] = await Promise.all([
+      this.pages(config.contractId, 'count', 'list'),
+      this.pages(config.vaultsId, 'count', 'list'),
+      this.pages(config.vaultsId, 'count_gifts', 'list_gifts'),
+      this.refreshBalance(),
+    ]);
     this.vaults = [...first.map(v => toVault(v)), ...second.map(v => toVault(v, true))];
     this.gifts = gifts.map(toGift).toReversed();
   }
@@ -195,15 +200,55 @@ export class ChainStore implements Store {
     return pages.flat();
   }
 
-  private async readWallet() {
-    const res = await this.again(async () => { const r = await fetch(`${config.horizonUrl}/accounts/${this.address}`); if (!r.ok && r.status !== 404) throw new Error('Could not read the wallet.'); return r; });
-    if (res.status === 404) { this.wallet = 0n; this.state = 'needs-account'; return; }
-    const { balances } = (await res.json()) as { balances: { asset_code?: string; asset_issuer?: string; balance: string }[] };
-    const line = balances.find(b => b.asset_code === 'USDC' && b.asset_issuer === config.usdcIssuer);
-    if (!line) { this.wallet = 0n; this.state = 'needs-usdc'; return; }
-    const [whole = '0', part = ''] = line.balance.split('.');
-    this.wallet = BigInt(whole) * UNIT + BigInt(part.padEnd(7, '0'));
-    this.state = 'ready';
+  // A single ledger snapshot avoids mixing a trustline and memo policy from
+  // different ledgers. Only an omitted key in a successful read means absence.
+  private async accountSnapshot(address: string, checkMemo = false) {
+    const accountId = Keypair.fromPublicKey(address).xdrAccountId();
+    const asset = new Asset('USDC', config.usdcIssuer).toTrustLineXdrObject();
+    const dataName = 'config.memo_required';
+    const keys: xdr.LedgerKey[] = [
+      xdr.LedgerKey.account(new xdr.LedgerKeyAccount({ accountId })),
+      xdr.LedgerKey.trustline(new xdr.LedgerKeyTrustLine({ accountId, asset })),
+    ];
+    if (checkMemo) keys.push(xdr.LedgerKey.data(new xdr.LedgerKeyData({ accountId, dataName })));
+    const read = this.server.getLedgerEntries(...keys);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(Error('Ledger read timed out')), 10000);
+    });
+    const { entries, latestLedger } = await Promise.race([read, timeout])
+      .finally(() => clearTimeout(timer));
+    if (!Number.isSafeInteger(latestLedger) || latestLedger <= 0 || !Array.isArray(entries)) throw Error('Invalid ledger response');
+    let exists = false, line: xdr.TrustLineEntry | undefined, needsMemo = false;
+    for (const { key, val } of entries) {
+      const index = keys.findIndex(k => k.equals(key));
+      if (index < 0 || key.type !== val.type) throw Error('Unexpected ledger entry');
+      keys.splice(index, 1);
+      if (val.type === 'account' && val.value.accountId.equals(accountId)) exists = true;
+      else if (val.type === 'trustline' && val.value.accountId.equals(accountId) && val.value.asset.equals(asset)
+        && typeof val.value.balance === 'bigint' && Number.isInteger(val.value.flags)) line = val.value;
+      else if (val.type === 'data' && val.value.accountId.equals(accountId) && val.value.dataName.toString() === dataName) {
+        const bytes = val.value.dataValue.toXdrObject();
+        needsMemo = bytes.length === 1 && bytes[0] === 49; // SEP-29 ASCII "1"
+      } else throw Error('Mismatched ledger value');
+    }
+    if (!exists && (line || needsMemo)) throw Error('Incomplete account response');
+    return { exists, line, needsMemo };
+  }
+
+  private balanceVersion = 0;
+  async refreshBalance() {
+    const version = ++this.balanceVersion;
+    try {
+      const { exists, line } = await this.accountSnapshot(this.address);
+      if (version !== this.balanceVersion) return;
+      this.wallet = line?.balance ?? 0n;
+      this.state = !exists ? 'needs-account' : !line ? 'needs-usdc' : 'ready';
+    } catch {
+      if (version !== this.balanceVersion) return;
+      this.wallet = null;
+      this.state = 'unavailable';
+    }
   }
 
   /** Which contract a vault is in, and its number there. */
@@ -242,23 +287,25 @@ export class ChainStore implements Store {
   }
   async takeBack(gift: number) { await this.call(config.vaultsId, 'take_back', u32(gift)); await this.catchUp(); }
   async canHold(address: string) {
-    const res = await fetch(`${config.horizonUrl}/accounts/${address}`);
-    if (res.status === 404 || res.status === 400) return false;
-    if (!res.ok) throw new Error('Could not read that wallet.');
-    return ((await res.json()) as { balances: { asset_code?: string; asset_issuer?: string }[] }).balances.some(b => b.asset_code === 'USDC' && b.asset_issuer === config.usdcIssuer);
+    if (!StrKey.isValidEd25519PublicKey(address) || address === config.usdcIssuer) return false;
+    return (await this.payee(address)).usdc;
   }
 
   async payee(address: string): Promise<Payee> {
     if (!StrKey.isValidEd25519PublicKey(address)) throw new Shown('That address has a mistake in it. Copy it again.');
     if (address === config.usdcIssuer) throw new Shown('That address belongs to the company that makes USDC. Money sent there is gone for good.');
-    const res = await fetch(`${config.horizonUrl}/accounts/${address}`);
-    if (res.status === 404) return { usdc: false, needsMemo: false };
-    if (!res.ok) throw new Shown('We couldn’t check that wallet just now. Nothing was sent. Please try again.');
-    const { balances, data } = (await res.json()) as { balances: { asset_code?: string; asset_issuer?: string; is_authorized?: boolean }[]; data?: Record<string, string> };
-    // Exchanges share one address between many people, and mark it so nobody forgets the memo (SEP-29).
-    return { usdc: balances.some(b => b.asset_code === 'USDC' && b.asset_issuer === config.usdcIssuer && b.is_authorized !== false), needsMemo: data?.['config.memo_required'] === 'MQ==' };
+    try {
+      const { line, needsMemo } = await this.accountSnapshot(address, true);
+      return { usdc: !!line && (line.flags & 1) !== 0, needsMemo };
+    } catch {
+      throw new Shown('We couldn’t check that wallet just now. Nothing was sent. Please try again.');
+    }
   }
   async pay(to: string, amount: bigint, memo?: Memo) {
+    // Recheck at the signing boundary, including callers outside the send form.
+    const recipient = await this.payee(to);
+    if (!recipient.usdc) throw new Shown('This wallet cannot receive USDC. Nothing was sent.');
+    if (recipient.needsMemo && !memo?.value.trim()) throw new Shown('This wallet requires a memo. Nothing was sent.');
     const whole = amount / UNIT, part = String(amount % UNIT).padStart(7, '0');
     const b = this.builder(await this.again(() => this.server.getAccount(this.address))).addOperation(Operation.payment({ destination: to, asset: new Asset('USDC', config.usdcIssuer), amount: `${whole}.${part}` })).setTimeout(120);
     if (memo) b.addMemo(memo.type === 'id' ? StellarMemo.id(memo.value) : StellarMemo.text(memo.value));
@@ -270,20 +317,35 @@ export class ChainStore implements Store {
   /** Testnet only: free test XLM, then a swap of some of it for test USDC. */
   async getTestMoney() {
     // The wallet may have been funded elsewhere since the last refresh.
-    if (this.state === 'needs-account') await this.readWallet();
+    if (this.state === 'needs-account' || this.state === 'unavailable') await this.refreshBalance();
+    if (this.state === 'unavailable') throw new Shown('Wallet balance unavailable. Try again shortly.');
     if (this.state === 'needs-account') {
       const res = await fetch(`${config.friendbotUrl}/?addr=${encodeURIComponent(this.address)}`);
       if (!res.ok) throw new Shown('The free test money service is busy. Try again in a minute.');
     }
     const usdc = new Asset('USDC', config.usdcIssuer);
     const url = `${config.horizonUrl}/paths/strict-receive?source_assets=native&destination_asset_type=credit_alphanum4&destination_asset_code=USDC&destination_asset_issuer=${config.usdcIssuer}&destination_amount=${TEST_USDC}`;
-    const res = await fetch(url);
-    const quote = res.ok ? ((await res.json()) as { _embedded: { records: { source_amount: string; path: unknown[] }[] } })._embedded.records.find(r => !r.path.length) : undefined;
-    if (!quote || Number(quote.source_amount) > 2000) throw new Shown('Test USDC isn’t available to swap right now. You can get some free at faucet.circle.com.');
+    let cost: bigint | undefined;
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
+      if (!res.ok) throw Error();
+      const data = await res.json();
+      const quote = data._embedded.records.find((r: { path: unknown[] }) => Array.isArray(r.path) && !r.path.length);
+      if (quote) {
+        if (typeof quote.source_amount !== 'string' || !/^\d{1,13}(?:\.\d{1,7})?$/.test(quote.source_amount)) throw Error();
+        const [whole, fraction = ''] = quote.source_amount.split('.');
+        cost = BigInt(whole) * UNIT + BigInt(fraction.padEnd(7, '0'));
+      }
+    } catch {
+      throw new Shown('Test USDC quotes are temporarily unavailable. Try again later. Your vaults are still available.');
+    }
+    if (!cost || cost > 2000n * UNIT) throw new Shown('Test USDC isn’t available to swap right now. You can get some free at faucet.circle.com.');
+    // Allow 5% slippage, rounding up to a whole stroop.
+    const max = (cost * 105n + 99n) / 100n;
     const source = await this.server.getAccount(this.address);
     const tx = this.builder(source)
       .addOperation(Operation.changeTrust({ asset: usdc }))
-      .addOperation(Operation.pathPaymentStrictReceive({ sendAsset: Asset.native(), sendMax: (Number(quote.source_amount) * 1.05).toFixed(7), destination: this.address, destAsset: usdc, destAmount: TEST_USDC.toString() }))
+      .addOperation(Operation.pathPaymentStrictReceive({ sendAsset: Asset.native(), sendMax: `${max / UNIT}.${String(max % UNIT).padStart(7, '0')}`, destination: this.address, destAsset: usdc, destAmount: TEST_USDC.toString() }))
       .setTimeout(120).build();
     await this.send(tx);
     await this.catchUp();

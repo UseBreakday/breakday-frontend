@@ -33,7 +33,7 @@ async function checkRow(row: HTMLLIElement) {
     if (ok) label.className = 'ok';
     return ok;
   } catch {
-    label.textContent = 'Unavailable';
+    label.textContent = 'Receipt unavailable · Try again later';
     return false;
   }
 }
