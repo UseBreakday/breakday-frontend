@@ -1,0 +1,33 @@
+.panel-group .chat-entry{display:flex;align-items:center;gap:10px;width:100%;min-height:55px;border-block:1px solid var(--line);font-size:16px;font-weight:550}
+.chat-entry span,.chat-box i{display:grid;place-items:center;background:linear-gradient(135deg,#579cff,#0144ee);color:white;border-radius:9px;width:30px;height:30px}
+.chat-entry b{margin-left:auto;color:var(--soft);font-size:22px}
+dialog.chat-box[open]{display:flex;flex-direction:column;height:min(720px,92dvh);text-align:left;padding:0;overflow:hidden}
+.chat-box header,.chat-box form,.chat-box .chat-person{display:flex;align-items:center;gap:9px}
+.chat-box header{justify-content:space-between;padding:14px;border-bottom:1px solid var(--line);font-size:18px}
+.chat-box section{padding:16px;overflow:auto;flex:1}
+.chat-box p,.chat-box summary{font-size:13px;line-height:1.45;color:var(--soft);margin:10px 0}
+.chat-box summary{cursor:pointer}
+.chat-box h3{font-size:17px;margin:24px 0 10px}
+.chat-box button,.chat-box label{color:light-dark(#1253dc,#8cbaff);font-size:14px;font-weight:600;cursor:pointer;min-height:40px;padding:6px}
+.chat-box form{border-radius:26px;padding:4px 5px 4px 16px;background:var(--field)}
+.chat-box form button,.chat-box b{border-radius:24px;background:#1256e8;color:white;padding:8px 15px}
+.chat-box b{font-size:12px;padding:4px 8px}
+.chat-box input{width:100%;min-width:0;background:none;border:0;color:inherit;font-size:16px}
+.chat-box label{position:relative;display:grid;align-items:center}
+.chat-box label input{position:absolute;inset:0;opacity:0}
+.chat-box label:focus-within{outline:2px solid}
+.chat-person{border-bottom:1px solid var(--line);min-height:68px;flex-wrap:wrap;padding:8px 0}
+.chat-person strong,.chat-box header strong,.chat-person button[data-chat=open]{flex:1;text-align:left;overflow-wrap:anywhere;color:inherit;font-size:16px}
+.chat-box header strong{text-align:center}
+.chat-box i,.chat-box canvas{width:42px;height:42px;border-radius:50%;font-weight:650;font-style:normal}
+.chat-box article{margin:12px 0;display:grid;justify-items:start}
+.chat-box article div{white-space:pre-wrap;overflow-wrap:anywhere;max-width:85%;padding:11px 15px;background:var(--field);border-radius:20px 20px 20px 5px;font-size:16px;line-height:1.38}
+.chat-box article.outgoing{justify-items:end}
+.chat-box .outgoing div{background:#1256e8;color:white;border-radius:20px 20px 5px 20px}
+.chat-box article summary{margin:4px 5px;list-style:none;font-size:12px}
+.chat-box .composer:not(:empty){padding:12px 14px calc(14px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+.chat-box small:not(:empty){padding:12px}
+.chat-box .composer{flex:none}
+.chat-box .composer form{width:100%}
+.chat-box section>p{text-align:center}
+.chat-box section>details{border-bottom:1px solid var(--line)}

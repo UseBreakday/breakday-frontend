@@ -1,3 +1,4 @@
+import { openChat } from "./chat";
 import { deck, mountDeck } from './deck';
 import { drawer, receipt, transferButtons } from './transfers';
 import { access, snapshot, converted, equivalent, decimal, readMinor, type Code, type Direction } from './exchange';
@@ -984,6 +985,7 @@ document.addEventListener('click', async e => {
   const b = (e.target as Element).closest<HTMLElement>('[data-act],[data-filter],[data-range],[data-archive],[data-face],[data-turn],[data-idea],[data-way],[data-again],[data-cheer],[data-kick],[data-copy],[data-send],[data-card],[data-back]');
   if (!b || busy || b.closest('#film')) return;
   const { act, filter: f, range: r, archive, face } = b.dataset;
+  if (act === "open-chat") { if (!wallet) return say("Join Breakday to use chat."); if (await signIn()) openChat(); return; }
   if (f) { filter = f as Filter; list(); $(`#v-vaults [data-filter="${f}"]`).focus({ preventScroll: true }); }
   if (r) { range = r as Range; page = 1; showInsights(); $(`#v-insights [data-range="${r}"]`).focus({ preventScroll: true }); }
   if (archive) { const id = Number(archive); setPrefs({ archived: prefs.archived.includes(id) ? prefs.archived.filter(x => x !== id) : [...prefs.archived, id] }); list(); }
