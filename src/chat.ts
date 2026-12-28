@@ -1,5 +1,5 @@
 import { call, SignedOut } from './api';
-import { esc } from './dom';
+import { esc, say } from './dom';
 import './chat.css';
 
 interface Person {handle:string; photo:string|null}
@@ -17,7 +17,7 @@ function paint(el:Element, p:Person) {
 }
 async function shrink(file:File) {
   if (!['image/png','image/jpeg','image/webp'].includes(file.type) || file.size>5000000) throw Error('Choose a PNG, JPEG or WebP under 5 MB.');
-  const image=await createImageBitmap(file), edge=Math.min(image.width,image.height);
+  const image=await createImageBitmap(file).catch(()=>{throw Error('Unable to open this picture. Try another image.')}), edge=Math.min(image.width,image.height);
   const canvas=document.createElement('canvas');
   canvas.width=canvas.height=48;
   const ctx=canvas.getContext('2d')!;
@@ -40,11 +40,12 @@ export function openChat() {
   const leave=()=>box.close();
   window.addEventListener('hashchange',leave);
   box.onclose=()=>{clearInterval(timer);window.removeEventListener('hashchange',leave);box.remove()};
-  const form=(action:string,label:string)=>`<form data-task="${action}"><input required aria-label="${label}" placeholder="${action==='send'?'Message…':'Username'}" autocomplete="off" maxlength="${action==='send'?1000:20}"><button>${label}</button></form>`;
+  const form=(action:string,label:string)=>`<form data-task="${action}"><input required aria-label="${label}" placeholder="${action==='send'?'Message…':'Username'}" autocomplete="off" maxlength="${action==='send'?1000:21}" ${action==='send'?'':'autocapitalize="none" spellcheck="false"'}><button>${label}</button></form>`;
   async function refresh() {
     if(!current) {
       const me=await api<List>('list');
       if(!box.open || JSON.stringify(me)===last) return;
+      const draft=area.querySelector<HTMLInputElement>('[data-task=invite] input')?.value;
       last=JSON.stringify(me);
       header.innerHTML='<strong>Friends &amp; chat</strong>'+close;
       if(!me.handle) {
@@ -58,6 +59,7 @@ export function openChat() {
         ${form('invite','Invite')}<h3>Conversations</h3>`+
         (contacts.map(c=>`<div class="chat-person" data-pair="${c.id}">${face(c)}${c.state==='accepted'?button('open','@'+esc(c.handle)+(c.unread?` <b>${c.unread}</b>`:'')):'<strong>@'+esc(c.handle)+'</strong>'}
         ${c.state==='blocked'?button('unblock','Unblock'):c.state==='pending'?(c.incoming?button('accept','Accept')+button('remove','Decline')+button('block','Block'):button('remove','Cancel request')):'<span>›</span>'}</div>`).join('')||'<p>Invite a friend to start your first conversation.</p>');
+      if(draft)area.querySelector<HTMLInputElement>('form input')!.value=draft;
       paint(area,me);
       area.querySelectorAll('[data-pair]').forEach((el,i)=>paint(el,contacts[i]!));
       area.scrollTop=y;
@@ -78,25 +80,46 @@ export function openChat() {
         <details><summary>${esc(p.reaction||'')} ${new Date(p.sent).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})} ·•••</summary>
         ${p.mine?button('delete','Delete for both'):['❤️','🔥','👏','👍'].map(r=>button('react',r)).join('')+(p.reaction?button('unreact','Undo'):'')+button('report','Report')}</details></article>`).join('');
     area.scrollTop=first||bottom?area.scrollHeight:y;
-    if(posts.length && !document.hidden) await api('read',{pair:current.id,post:posts.at(-1)!.id});
+    if(posts.length && !document.hidden && box.open) await api('read',{pair:current.id,post:posts.at(-1)!.id});
     last=JSON.stringify(posts);
+  }
+  let polling:Promise<void>|undefined;
+  function failure(e:unknown) {
+    if(!box.open)return;
+    if(e instanceof SignedOut) {box.close();say('Sign in again to open chat.');return}
+    const message=e instanceof Error?e.message:'Please try again.';
+    if(current && message==='Conversation unavailable.') {
+      current=undefined;last='';area.replaceChildren();foot.replaceChildren();
+      header.innerHTML='<strong>Friends &amp; chat</strong>'+close;
+    }
+    status.textContent=message+' ';
+    status.insertAdjacentHTML('beforeend',button('retry','Refresh'));
   }
   async function run(task:()=>Promise<void>) {
     if(busy||!box.open)return;
     busy=true;
-    try {await task()} catch(e) {
-      if(e instanceof SignedOut) {box.close();return}
-      status.textContent=e instanceof Error?e.message:'Please try again.';
-      if(current && status.textContent==='Conversation unavailable.') {current=undefined;last='';area.replaceChildren();foot.replaceChildren()}
-    } finally {busy=false}
+    const buttons=box.querySelectorAll<HTMLButtonElement>('button:not([data-chat=close])');
+    buttons.forEach(b=>b.disabled=true);
+    try {
+      if(polling)await polling;
+      if(box.open)await task();
+    } catch(e) { failure(e) }
+    finally {busy=false;buttons.forEach(b=>b.disabled=false)}
   }
   box.onsubmit=e=>{
     e.preventDefault();
     const f=e.target as HTMLFormElement, input=f.querySelector('input')!, action=f.dataset.task!, value=input.value.trim();
-    if(!value)return;
+    const handle=value.replace(/^@/,'').toLowerCase();
+    if(action!=='send' && !/^[a-z][a-z0-9_]{2,19}$/.test(handle)){
+      status.textContent='Use 3–20 letters, numbers or underscores. Start with a letter.';
+      input.focus();return;
+    }
+    if(!value){status.textContent='Type a message first.';input.focus();return}
+    const target=current?.id;
     void run(async()=>{
       status.textContent='';
-      await api(action,current?{pair:current.id,text:value}:{handle:value.replace(/^@/,'')});
+      if(target!==current?.id || !f.isConnected)return;
+      await api(action,action==='send'?{pair:target,text:value}:{handle});
       if(input.value.trim()===value)input.value='';
       area.scrollTop=area.scrollHeight;
       await refresh();
@@ -104,18 +127,20 @@ export function openChat() {
   };
   box.onchange=e=>{
     const file=(e.target as HTMLInputElement).files?.[0];
-    if(file)void run(async()=>{const photo=await shrink(file);if(box.open){await api('photo',{photo});await refresh()}});
+    if(file)void run(async()=>{status.textContent='';(e.target as HTMLInputElement).value='';const photo=await shrink(file);if(box.open){await api('photo',{photo});await refresh()}});
   };
   box.onclick=e=>{
     const b=(e.target as Element).closest('button'), action=b?.dataset.chat;
     if(!b||!action)return;
     if(action==='close')return leave();
+    if(action==='retry')return void run(async()=>{status.textContent='';await refresh()});
     if(['block','remove'].includes(action)&&!confirm('End this connection and clear the conversation for both people?'))return;
     if(action==='delete'&&!confirm('Delete this message for both people?'))return;
     if(action==='report'&&!confirm('Save a copy of this message for Breakday to review?'))return;
+    const pair=current?.id??b.closest<HTMLElement>('[data-pair]')?.dataset.pair;
+    const post=b.closest<HTMLElement>('[data-post]')?.dataset.post;
     void run(async()=>{
-      const pair=current?.id??b.closest<HTMLElement>('[data-pair]')?.dataset.pair;
-      const post=b.closest<HTMLElement>('[data-post]')?.dataset.post;
+      if(!b.isConnected)return;
       status.textContent='';
       if(action==='open'||action==='back'){
         current=action==='open'?contacts.find(c=>c.id===pair):undefined;
@@ -130,5 +155,11 @@ export function openChat() {
     });
   };
   void run(refresh);
-  timer=window.setInterval(()=>{if(!document.hidden && !box.querySelector('details[open],section input:focus') && (current||!box.querySelector('form input')||!(box.querySelector('form input') as HTMLInputElement).value))void run(refresh)},8000);
+  timer=window.setInterval(()=>{
+    if(document.hidden || busy || polling || !box.open || box.querySelector('details[open],section input:focus') ||
+       area.querySelector<HTMLInputElement>('form input')?.value)return;
+    polling=refresh().then(()=>{
+      if(status.querySelector('[data-chat=retry]'))status.textContent='';
+    }).catch(failure).finally(()=>{polling=undefined});
+  },8000);
 }
