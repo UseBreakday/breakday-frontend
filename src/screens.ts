@@ -11,7 +11,7 @@ import { explorer, WHAT } from './export';
 import { badge } from './icons';
 import { purse } from './pay';
 import { dollars, perWeek, units, usd } from './money';
-import { CURRENCIES, prefs } from './prefs';
+import { flags, type Currency, CURRENCIES, prefs } from './prefs';
 import { between, buckets, consistency, deposits, finish, growth, opensAt, pace, pick, sum, weekStreak, type Filter, type Moment, type Sort } from './stats';
 import type { Store, Vault } from './types';
 
@@ -174,7 +174,7 @@ export function profile(s: Scene, me: Me | null): string {
     <div class="cols"><div class="card set"><h3>About you</h3><label>What should we call you?<input class="type" data-pref="displayName" maxlength="40" autocomplete="given-name" value="${esc(prefs.displayName)}" placeholder="Your first name"></label>
       <div class="faces" role="group" aria-label="Your colour">${Array.from({ length: 12 }, (_, i) => `<button type="button" class="ava a${i}" data-face="${i}" aria-pressed="${i === prefs.avatar}" aria-label="Colour ${i + 1}"></button>`).join('')}</div>
       <label>Goal for each month, in dollars<input class="type" data-pref="monthlyGoal" inputmode="decimal" autocomplete="off" value="${prefs.monthlyGoal ? usd(BigInt(prefs.monthlyGoal)).slice(1) : ''}" placeholder="No goal"></label></div>
-    <div class="card set"><h3>How it looks</h3><label>Also show amounts in${select('currency', Object.entries(CURRENCIES).map(([k, t]) => [k, k === 'USD' ? 'Dollars only' : `${t} (${k})`]), prefs.currency)}</label>${prefs.currency === 'USD' ? '' : `<p class="fine">${rateFor() ? `$1 is about ${esc(local(10_000_000n))}. ` : ''}${rateNote()} <a class="txt" href="https://www.exchangerate-api.com" target="_blank" rel="noopener">Rates By Exchange Rate API</a></p>`}
+    <div class="card set"><h3>How it looks</h3><label>Also show amounts in${select('currency', Object.entries(CURRENCIES).map(([k, t]) => [k, flags[k as Currency] + ' ' + (k === 'USD' ? 'Dollars only (USD)' : `${t} (${k})`)]), prefs.currency)}</label>${prefs.currency === 'USD' ? '' : `<p class="fine">${rateFor() ? `$1 is about ${esc(local(10_000_000n))}. ` : ''}${rateNote()} <a class="txt" href="https://www.exchangerate-api.com" target="_blank" rel="noopener">Rates By Exchange Rate API</a></p>`}
       <label>Light or dark${select('theme', [['auto', 'Same as this device'], ['light', 'Light'], ['dark', 'Dark']], prefs.theme)}</label>
       <label>Your time zone${select('timezone', [...new Set([zone, ...zones])].map(z => [z, z.replace(/_/g, ' ')]), zone)}</label>${toggle('hideBalance', prefs.hideBalance, 'Hide amounts', 'Good for buses and busy rooms')}</div>
     ${appCard()}${tapCard(s)}

@@ -1,6 +1,12 @@
 /** What a person has chosen. Kept on this device, and copied to their account when they are signed in. */
 export const CURRENCIES = { USD: 'US dollar', NGN: 'Nigerian naira', GHS: 'Ghanaian cedi', KES: 'Kenyan shilling', ZAR: 'South African rand', GBP: 'British pound', EUR: 'Euro', CAD: 'Canadian dollar', INR: 'Indian rupee' } as const;
 export type Currency = keyof typeof CURRENCIES;
+export const flags: Record<Currency, string> = {
+  USD: '🇺🇸', NGN: '🇳🇬', GHS: '🇬🇭', KES: '🇰🇪', ZAR: '🇿🇦',
+  GBP: '🇬🇧', EUR: '🇪🇺', CAD: '🇨🇦', INR: '🇮🇳',
+};
+export const currencyButtonLabel = (code: Currency) =>
+  `<span aria-hidden="true">${flags[code]}</span> <span>${code}</span>`;
 export interface Prefs {
   displayName: string; avatar: number; currency: Currency; theme: 'auto' | 'light' | 'dark'; timezone: string; hideBalance: boolean;
   monthlyGoal: string; archived: number[]; noticesSeenAt: number; toured: boolean;

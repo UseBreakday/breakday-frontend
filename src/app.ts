@@ -20,7 +20,7 @@ import { bigOf, picture, stories, yearOf } from './wrapped';
 import { CHEERS, groupPage, groupsPage, joinPage, myFields, planFields, shareBox, type Cheer, type Group, type GroupPlan, type Member, type Preview } from './together';
 import { BASE, hang, lead, lens, nudge, now, repaint, startLight, want, type Look } from './light';
 import { dollars, parseUsd, perWeek, units, usd } from './money';
-import { applyTheme, clean, forgetPrefs, onChange, prefs, setPrefs, type Prefs } from './prefs';
+import { flags, currencyButtonLabel, applyTheme, clean, forgetPrefs, onChange, prefs, setPrefs, type Prefs } from './prefs';
 import { SampleStore } from './sample';
 import { avatar, dashboard, eye, firstName, inbox, insights, notices, plots, profile, standing, window as dates, type Letter, type Range, type Scene } from './screens';
 import { opensAt, type Filter, type Moment as Happened, type Sort } from './stats';
@@ -1282,12 +1282,12 @@ function firstAmount(minor: bigint) {
 function firstInput(sum: bigint) {
   const label = firstCode === 'USD' ? 'dollars' : firstCode;
   return `<div class="exact"><input type="text" id="d-first" inputmode="decimal" autocomplete="off" aria-label="Or type the amount in ${label}" value="${decimal(equivalent(sum, firstRate))}">
-    <select id="first-code" aria-label="Deposit currency">${['USD','NGN','GHS'].map(c => `<option ${c === firstCode ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
+    <select id="first-code" aria-label="Deposit currency">${(['USD','NGN','GHS'] as const).map(c => `<option value="${c}" ${c === firstCode ? 'selected' : ''}>${flags[c]} ${c}</option>`).join('')}</select></div>
     <p>Simulated · 1 test USDC ≈ ${firstRate.label} ${firstCode}${firstRate.fallback ? ' (example rate)' : firstCode === 'USD' ? '' : ' · <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer">ExchangeRate-API</a>'}. No bank payment.</p>`;
 }
 function typeRow(what: 'goal', now: bigint): string {
   const rate = rateFor(), other = prefs.currency !== 'USD' && !!rate, inMine = other && mine;
-  return `<div class="exact"><input type="text" id="d-${what}" inputmode="decimal" autocomplete="off" aria-label="Or type the amount${inMine ? ` in ${prefs.currency}` : ' in dollars'}" value="${inMine ? Math.round(dollars(now) * rate!).toLocaleString('en') : usd(now).slice(1)}">${other ? `<div class="unit" role="group" aria-label="Which money to type in"><button type="button" data-unit="usd" aria-pressed="${!inMine}">USD</button><button type="button" data-unit="mine" aria-pressed="${inMine}">${prefs.currency}</button></div>` : '<span>dollars</span>'}</div>`;
+  return `<div class="exact"><input type="text" id="d-${what}" inputmode="decimal" autocomplete="off" aria-label="Or type the amount${inMine ? ` in ${prefs.currency}` : ' in dollars'}" value="${inMine ? Math.round(dollars(now) * rate!).toLocaleString('en') : usd(now).slice(1)}">${other ? `<div class="unit" role="group" aria-label="Which money to type in"><button type="button" data-unit="usd" aria-pressed="${!inMine}">${currencyButtonLabel('USD')}</button><button type="button" data-unit="mine" aria-pressed="${inMine}">${currencyButtonLabel(prefs.currency)}</button></div>` : '<span>dollars</span>'}</div>`;
 }
 const typedAmount = (text: string): bigint | null => { const n = parseUsd(text), rate = rateFor(); const a = n && mine && prefs.currency !== 'USD' && rate ? toUsd(dollars(n), rate) : n; return a && a <= MOST ? a : null; };
 const weekly = () => { $('#d-week').textContent = `Or turn the ring. That’s about ${usd(perWeek(draft.target, daysAway()))} a week.`; };

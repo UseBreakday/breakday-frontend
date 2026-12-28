@@ -1,5 +1,5 @@
 import { $, ask, esc } from './dom';
-import { prefs } from './prefs';
+import { currencyButtonLabel, prefs } from './prefs';
 import { canAsk, RULES } from './rules';
 import { opensAt } from './stats';
 import { withTime } from './dates';
@@ -49,7 +49,7 @@ export async function drawer(store: Store, direction: Direction, ready: (v: Vaul
       button('review', deposit ? 'Review deposit' : 'Review withdrawal', true);
     const pending = ask(`<div class="fx">${stamp(store.sample)}<h2>${title}</h2>
       <button hidden data-x="switch"></button><div class="form"><label>Vault<select class="type" id="fx-vault">${options.map(v => `<option value="${v.id}" ${v === vault ? 'selected' : ''}>${esc(v.name)} · #${v.id}</option>`).join('')}</select></label>
-      <div class="fx-codes" role="group" aria-label="Currency">${codes.map(c => `<button data-x="${c}" aria-pressed="${c === code}">${c}</button>`).join('')}</div>
+      <div class="fx-codes" role="group" aria-label="Currency">${codes.map(c => `<button data-x="${c}" aria-pressed="${c === code}">${currencyButtonLabel(c)}</button>`).join('')}</div>
       ${!deposit ? `<p class="fx-rule">${esc(rule)}</p>` : ''}
       ${blocked ? (deposit ? '<p>Fund your test wallet before depositing.</p>' : '') : `
       <label>${deposit ? 'From' : 'To'} · simulated<select class="type" id="fx-method">${methods[code].map((m,i) => `<option ${method === i ? 'selected' : ''}>${m}</option>`).join('')}</select></label>
