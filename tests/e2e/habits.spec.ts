@@ -13,6 +13,9 @@ test.beforeEach(async ({ page }) => {
 test.afterEach(() => expect(problems).toEqual([]));
 
 test('a saving plan is set, followed, paused and stopped', async ({ page }) => {
+  // A deposit can earn a streak badge when the week changes.
+  const badge = page.locator('#sheet').getByRole('button', { name: 'Lovely', exact: true });
+  await page.addLocatorHandler(badge, async () => { await badge.click(); });
   await start(page);
   await page.goto('/#vault-2');
   const side = page.locator('#vault-side'), sheet = page.locator('#sheet');
