@@ -39,6 +39,7 @@ test('joining makes the same wallet every time, and nothing secret is kept', asy
 
   // Leaving, then coming back the way someone on a new phone would.
   await page.goto('/#profile');
+  await page.locator('[data-panel=wallet] summary').click();
   await page.getByRole('button', { name: 'Leave this device' }).click();
   await expect(page.locator('#sheet')).toContainText('Don’t delete the Breakday passkey');
   await page.locator('#sheet').getByRole('button', { name: 'Leave' }).click();
@@ -55,6 +56,7 @@ test('the key is shown only to its owner, and really is the key', async ({ page 
   const { cdp, authenticatorId } = await phone(page);
   await join(page);
   await page.goto('/#profile');
+  await page.locator('[data-panel=wallet] summary').click();
   await page.getByRole('button', { name: 'Keep a copy of my key' }).click();
   const sheet = page.locator('#sheet');
   await expect(sheet).toContainText('Anyone who has the copy can take your money');

@@ -108,6 +108,10 @@ test('notices are counted until they are read', async ({ page }) => {
 test('settings stick, and dark mode is readable', async ({ page }) => {
   await start(page);
   await page.goto('/#profile');
+  await page.locator('[data-panel=edit] summary').click();
+  await page.locator('[data-panel=display] summary').click();
+  await page.locator('[data-panel=goal] summary').click();
+  await page.locator('[data-panel=alerts] summary').click();
   const v = page.locator('#v-profile');
   await v.getByLabel('What should we call you?').fill('<b>Ada</b>');
   await v.getByLabel('Light or dark').selectOption('dark');
@@ -122,6 +126,7 @@ test('settings stick, and dark mode is readable', async ({ page }) => {
   await page.reload();
   await expect(v.getByLabel('Goal for each month, in dollars')).toHaveValue('200');
   expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(0, 0, 0)');
+  await page.locator('[data-panel=privacy] summary').click();
   await v.getByRole('button', { name: 'Clear settings on this device' }).click();
   await expect(v.locator('h1')).toHaveText('You');
 });
@@ -159,6 +164,7 @@ test('real history needs a sign-in, and then fills the dashboard from the servic
   await expect(page.locator('#v-insights')).toContainText('Some older history may be missing');
   await expect(page.locator('#v-insights .log a').first()).toHaveAttribute('href', /stellar\.expert\/explorer\/testnet\/tx\/bb/);
   await page.goto('/#profile');
+  await page.locator('[data-panel=edit] summary').click();
   await page.getByLabel('What should we call you?').fill('New');
   await page.getByLabel('What should we call you?').blur();
   await expect.poll(() => saved.at(-1)?.displayName).toBe('New');
@@ -167,6 +173,7 @@ test('real history needs a sign-in, and then fills the dashboard from the servic
 test('receipts are off until asked for, and the profile says what they need', async ({ page }) => {
   await start(page);
   await page.goto('/#profile');
+  await page.locator('[data-panel=alerts] summary').click();
   const receipts = page.locator('[data-pref=receipts]');
   await expect(receipts).not.toBeChecked();
   await expect(page.locator('#v-profile')).toContainText('Email only. It shows the amount');

@@ -108,6 +108,7 @@ test('vaults stay on screen without Stellar, marked as old, and nothing can be c
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   // Disconnecting takes the copy with it.
   await page.evaluate(() => { location.hash = '#profile'; });
+  await page.locator('[data-panel=wallet] summary').click();
   await page.getByRole('button', { name: 'Disconnect' }).click();
   await expect(page.locator('#stale')).toBeEmpty();
   expect(await page.evaluate(() => localStorage.getItem('breakday-seen'))).toBeNull();
@@ -138,6 +139,7 @@ test('notifications are turned on by a press, and off again', async ({ page }) =
   await page.goto('/#profile');
   await expect(page.locator('#v-profile')).toContainText('They work with real vaults');
   await real(page);
+  await page.locator('[data-panel=alerts] summary').click();
   await page.getByRole('button', { name: 'Turn on' }).click();
   await expect(page.locator('#v-profile')).toContainText('On for this device');
   expect(body('PUT /devices')).toEqual({ endpoint: 'https://fcm.googleapis.com/fcm/send/one', keys: { p256dh: 'p'.repeat(87), auth: 'a'.repeat(22) } });

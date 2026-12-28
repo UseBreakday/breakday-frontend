@@ -273,3 +273,22 @@ body[data-view="home"] #bar:focus-within {transition:none}
 @media (prefers-reduced-motion:reduce) {
   body[data-view="home"] #bar {transition:none}
 }
+
+.profile-menu{max-width:620px;margin:auto}
+.profile-menu .me{gap:15px}
+.profile-menu .me h1{font-size:30px}
+.profile-menu .ava.big{width:68px;height:68px;font-size:28px}
+.profile-menu h2{font-size:13px;letter-spacing:.04em;text-transform:uppercase;font-weight:600;color:var(--soft);margin:22px 0 8px 14px}
+.panel-group{background:var(--card);border-radius:22px;padding:0 15px}
+.panel-group details+details{border-top:1px solid var(--line)}
+.panel-group summary{display:flex;align-items:center;gap:10px;min-height:55px;cursor:pointer;font-size:16px;font-weight:550;list-style:none}
+.panel-group summary::-webkit-details-marker{display:none}
+.panel-group summary i{display:grid;place-items:center;width:30px;height:30px;border-radius:9px;flex:none}
+.panel-group summary svg{width:20px;fill:none;stroke:white;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.panel-group summary small{margin-left:auto;color:var(--soft);font-size:14px;font-weight:450;overflow-wrap:anywhere}
+.panel-group summary:after{content:'';width:7px;height:7px;border:solid var(--soft);border-width:2px 2px 0 0;transform:rotate(45deg);opacity:.65;margin-right:3px;flex:none}
+.panel-group details[open] summary:after{transform:rotate(135deg)}
+.panel-group details>.set{padding:8px 0 20px;grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}
+.panel-group .card{padding:0}
+.panel-group select{min-width:0}
+.found-link{display:block;text-align:center;padding:20px 0;font-size:14px;color:var(--soft)}

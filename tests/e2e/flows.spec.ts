@@ -23,6 +23,8 @@ test('a press isn’t lost when leaving a field redraws the page', async ({ page
   await slowPress(page, 'Plan this vault', () => page.waitForTimeout(120));
   await expect(page).toHaveURL(/#new$/);
   await page.goto('/#profile');
+  await page.locator('[data-panel=edit] summary').click();
+  await page.locator('[data-panel=help] summary').click();
   await page.locator('[data-pref=displayName]').fill('Ada');
   await slowPress(page, 'How it works', () => page.waitForTimeout(120));
   await expect(page.locator('#sheet')).toBeVisible();
@@ -109,6 +111,8 @@ test('closing Albedo’s window, or a browser that blocks it, never leaves Break
 test('going from field to field in the profile saves each one and stays in the next', async ({ page }) => {
   await quiet(page);
   await page.goto('/#profile');
+  await page.locator('[data-panel=goal] summary').click();
+  await page.locator('[data-panel=edit] summary').click();
   const v = page.locator('#v-profile'), name = v.getByLabel('What should we call you?'), goal = v.getByLabel('Goal for each month, in dollars');
   await name.fill('Ada');
   await goal.click();

@@ -264,7 +264,7 @@ function refreshView(): void {
   if (view === 'friend' && link?.kind === 'join') guest();
   if (view === 'wrapped') tell();
   if (view === 'notices') $('#v-notices').innerHTML = inbox(notices(scene(), letters), scene());
-  if (view === 'profile') $('#v-profile').innerHTML = profile(scene(), me);
+  if (view === 'profile') renderProfile();
 }
 /** Sees whether this wallet is already signed in, without asking for anything. */
 async function meet(): Promise<void> {
@@ -437,6 +437,12 @@ $('#v-insights').addEventListener('change', e => {
 });
 
 /* Profile */
+function renderProfile(): void {
+  const root = $('#v-profile');
+  const opened = new Set(Array.from(root.querySelectorAll<HTMLDetailsElement>('details[open]'), el => el.dataset.panel));
+  root.innerHTML = profile(scene(), me);
+  root.querySelectorAll<HTMLDetailsElement>('details').forEach(el => { el.open = opened.has(el.dataset.panel); });
+}
 $('#v-profile').addEventListener('change', e => {
   const f = e.target as HTMLInputElement, name = f.dataset.pref, n = prefs.notify;
   if (!name) return;
@@ -1552,7 +1558,7 @@ function route(): void {
   if (next === 'ideas') $('#v-ideas').innerHTML = ideasPage();
   if (next === 'vault' && loaded && asked !== null && !store.sample) { const id = asked; asked = null; setTimeout(() => { const p = plans.find(x => x.vaultId === id); void quick({ into: id, ...(p ? { amount: nextTurn(p, scene().moments ?? []).amount } : {}) }); }, desk === 'in' ? 600 : 2500); }
   if (next === 'insights') showInsights();
-  if (next === 'profile') $('#v-profile').innerHTML = profile(scene(), me);
+  if (next === 'profile') renderProfile();
   if (next === 'notices') { const all = notices(scene(), letters); $('#v-notices').innerHTML = inbox(all, scene()); if (all[0] && all[0].at > prefs.noticesSeenAt * 1000) setPrefs({ noticesSeenAt: Math.ceil(all[0].at / 1000) }); }
   if (next === 'vault') { hang('#sky-vault'); vault(); void lookUp(); }
   if (next === 'new' && changed) { firstCode = 'USD'; firstRate = snapshot(firstCode); }
