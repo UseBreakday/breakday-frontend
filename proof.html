@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inside a waiting vault · Breakday</title>
+<meta name="theme-color" content="#000000"><link rel="icon" href="/icon.svg?v=2" type="image/svg+xml">
+<style>
+:root{color-scheme:dark}
+body{background:#000;color:#f5f5f7;font:1.08rem/1.55 system-ui,-apple-system,sans-serif;margin:0}
+body::before{content:"";display:block;height:4px;background:linear-gradient(90deg,#4a63e0,#e0399a,#f98b52,#ffb046)}
+main{margin:auto;max-width:42rem;padding:2rem 6% 5rem}
+a{color:#ffb866;text-underline-offset:4px}a:focus-visible{outline:2px solid #ffb866;outline-offset:3px;border-radius:4px}
+h1{font-size:clamp(2.2rem,7vw,4rem);letter-spacing:-.045em;line-height:1.04}
+section{border-top:1px solid #38383a;margin-top:2rem}li{padding:.45rem 0}small{color:#aeaeb2}ol{padding-left:1.5rem}
+button{border:0;background:#ffbe82;color:#181210;font:600 1rem system-ui;border-radius:24px;padding:12px 22px;cursor:pointer}button:disabled{opacity:.6}
+li{border-bottom:1px solid #333;padding:1rem 0}li small,code{display:block}code{font-size:.79rem;color:#bcbcc5;overflow-wrap:anywhere;margin:.4rem 0}output{font-size:.9rem;margin-left:.6rem}output.ok{color:#7de9bf}h2{letter-spacing:-.03em}
+</style>
+<main><a href="/">← Breakday</a> · Stellar Testnet
+<h1>Two days to rethink a withdrawal.</h1>
+<p>Saving for tuition? A waiting vault lets you request your money early. Soroban checks the clock even if you bypass the website. You can cancel the request and keep your original plan.</p>
+<p>The earlier of your chosen date and the end of the 48-hour wait wins. You still sign to withdraw. Flexible, emergency and strict vaults have different rules.</p>
+<p><a href="/full-orbit.mp4">Watch the 100-second demo ↗</a> · <a download href="/full-orbit.srt">Captions</a></p>
+<section><h2>Follow 7 test USDC</h2>
+<p>On 27 December 2026 we used direct contract calls to test one Wait vault, <b>Tuition check · #0</b>. We set a short maturity at 13:51:35 UTC to observe payout. This run did not use the app’s date picker or wait 48 hours.</p>
+<button id="verify">Verify on Stellar</button>
+<p id="status" role="status">Check the five receipts and read the vault without a wallet.</p>
+<ol><li><a href="https://stellar.expert/explorer/testnet/tx/31d95d68792b00926352631f946cc281a80fdfd90195fe906d048c2fca48d0c0">Create with 5 test USDC ↗</a><output></output><small>13:49:15 UTC · Ledger 6471139</small><code>31d95d68792b00926352631f946cc281a80fdfd90195fe906d048c2fca48d0c0</code></li>
+<li><a href="https://stellar.expert/explorer/testnet/tx/fb5e0f8424bcbded252dd87be44a3db6b835961b94150e63d7bb1ebe360cdd0f">Add 2 · 7 locked ↗</a><output></output><small>13:49:25 UTC · Ledger 6471141</small><code>fb5e0f8424bcbded252dd87be44a3db6b835961b94150e63d7bb1ebe360cdd0f</code></li>
+<li><a href="https://stellar.expert/explorer/testnet/tx/88ed55841682e9c49b1d5267e23cc8a8c48888a9cd10875727b7965e42683023">Request early access ↗</a><output></output><small>13:49:40 UTC · Ledger 6471144</small><code>88ed55841682e9c49b1d5267e23cc8a8c48888a9cd10875727b7965e42683023</code></li>
+<li><a href="https://stellar.expert/explorer/testnet/tx/6c8ca49c4299dd1b8c02e3f7d0a3272374561d19e9301d4945d0f36396c73018">Cancel · keep the original date ↗</a><output></output><small>13:49:50 UTC · Ledger 6471146</small><code>6c8ca49c4299dd1b8c02e3f7d0a3272374561d19e9301d4945d0f36396c73018</code></li>
+<li><a href="https://stellar.expert/explorer/testnet/tx/70d05318c098d2b7fb10d902b5de499320310ff4ef8c3ee402564fa6b809faf6">Withdraw 7 at maturity ↗</a><output></output><small>13:51:55 UTC · Ledger 6471171</small><code>70d05318c098d2b7fb10d902b5de499320310ff4ef8c3ee402564fa6b809faf6</code></li>
+</ol><p id="state">Recorded result · Closed with 0 test USDC remaining.</p>
+<p>Before the request, an unsigned simulation returned StillShut (error 5). No failed transaction was broadcast. The original date was sooner than the 48-hour deadline, so the request could not shorten the wait.</p>
+<small>Checks match successful Horizon transactions to their expected hashes, ledgers and owner. A separate read checks the current contract state. Testnet records may expire or reset. Practice funds only. No independent audit.</small></section>
+<section><h2>Try it without a wallet</h2><p>Choose <strong>Try demo</strong> on the <a href="/">home page</a>. In School fees, ask to open early and choose Keep it shut. Check the original date. Ask again and skip the wait to try a payout.</p>
+<small>This sample uses an Emergency vault with a separate one-time 25% share. Only the sample can skip time.</small></section>
+<section><h2>Check the rules</h2><p>Flexible allows immediate access. Wait adds a cancellable delay. Emergency also allows a one-time share. Strict holds the balance until maturity. Only the owner can withdraw.</p>
+<a href="https://stellar.expert/explorer/testnet/contract/CCILSO3W3TLQHSCKO23IOR75WZUMI7ALKVVWF55ZIRI7PXABMOZHVT5G">Current contract ↗</a>
+<code>CCILSO3W3TLQHSCKO23IOR75WZUMI7ALKVVWF55ZIRI7PXABMOZHVT5G</code></section></main>
+<script type="module" src="/src/proof.ts"></script></html>

@@ -7,7 +7,13 @@
 ![network Testnet](https://img.shields.io/badge/network-Testnet-007ACC)
 [![license MIT](https://img.shields.io/badge/license-MIT-70A500)](LICENSE)
 
-The web app for Breakday. Put USDC in a vault, choose a day, and it stays shut until then.
+Breakday helps students and renters set rules for accessing savings before they deposit. A Wait vault gives the owner time to cancel an early request. The contract enforces the earlier of the original date and 48 hours after the request.
+
+## How to run
+
+Use Node 22 or later. Run `npm ci && npm run dev` and open the printed URL. Choose **Try demo** for a sample session without keys. No environment variables are needed for the sample. For the full stack see the [review guide](https://github.com/UseBreakday/breakday-deploy#full-orbit-review).
+
+[Verify one completed Testnet vault](https://usedaybreak.org/proof.html) without signing. The five receipts and the current contract read are separate checks. The short-maturity test used direct contract calls. Only the sample interface can advance time.
 
 > **Testnet only.** It uses test money. The [contract](https://github.com/UseBreakday/breakday-contract) behind it has not been audited.
 

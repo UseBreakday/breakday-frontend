@@ -119,7 +119,7 @@ test('a friend says yes, writes, and can stop', async ({ page }) => {
   });
   await page.goto(`/#friend-${TOKEN}`);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Will you be their one friend, Tobi?');
-  await expect(page.locator('#chip')).toHaveText('Testnet');
+  await expect(page.locator('#chip')).toBeHidden();
   expect(calls.every(c => c.path.startsWith('GET'))).toBe(true);
   await page.getByRole('button', { name: 'Yes, I’m in' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('They asked to open it early.');

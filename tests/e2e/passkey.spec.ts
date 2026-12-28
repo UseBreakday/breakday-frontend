@@ -49,7 +49,7 @@ test('joining makes the same wallet every time, and nothing secret is kept', asy
   await page.locator('#sheet').getByRole('button', { name: 'I’ve joined before' }).click();
   await expect.poll(async () => (await saved(page))?.address).toBe(first!.address);
   await page.reload();
-  await expect(page.locator('#nav-wallet')).toHaveText('$0');
+  await expect(page.locator('#nav-wallet')).toHaveText('Practice funds$0');
 });
 
 test('the key is shown only to its owner, and really is the key', async ({ page }) => {

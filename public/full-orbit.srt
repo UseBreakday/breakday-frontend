@@ -1,0 +1,47 @@
+1
+00:00:00,400 --> 00:00:08,300
+Imagine you get paid one job at a time. School fees are due in September. How do you keep that money separate?
+
+2
+00:00:09,000 --> 00:00:16,600
+Breakday lets you set a date for your savings. Let's open the sample account and choose School fees.
+
+3
+00:00:17,000 --> 00:00:23,500
+The goal is six hundred dollars. The vault already holds two hundred and ten.
+
+4
+00:00:24,000 --> 00:00:32,400
+Tap Deposit, choose naira, and enter fifteen thousand. This is a simulation. No bank transfer takes place.
+
+5
+00:00:33,000 --> 00:00:41,000
+At the example rate, that adds ten practice dollars. Check the amount, then confirm the deposit.
+
+6
+00:00:42,000 --> 00:00:47,000
+Now the balance is two hundred and twenty. What if you need it early?
+
+7
+00:00:48,000 --> 00:00:56,600
+Ask to open the vault. For this withdrawal, the wait ends in forty-eight hours, or on the original date if that comes first.
+
+8
+00:00:57,000 --> 00:01:04,000
+Changed your mind? Choose Keep it shut. The original date is back, and your balance stays put.
+
+9
+00:01:05,000 --> 00:01:14,000
+Here's a separate test on Stellar. The team deposited five test USDC, added two, then requested early access.
+
+10
+00:01:15,000 --> 00:01:22,000
+They cancelled that request and withdrew all seven at maturity. You can check the payout on the ledger.
+
+11
+00:01:23,000 --> 00:01:31,000
+The next step is independent review before a limited launch. For now, Breakday uses practice funds only.
+
+12
+00:01:32,000 --> 00:01:39,000
+Try a seven-day goal with the Founding 100. Tell the team which step you would change.

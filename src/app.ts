@@ -192,9 +192,17 @@ async function ready(): Promise<boolean> {
 const HOME: Record<string, string> = { explore:'vaults', notices:'vaults', vault: 'vaults', coach: 'vaults', ideas: 'vaults', groups: 'vaults', group: 'vaults', gifts: 'vaults' };
 function bar(): void {
   const label = store.sample ? 'Join' : loaded ? balance(store.wallet) : '…';
-  $('#nav-wallet').textContent = label.length > (innerWidth < 380 ? 6 : 10) ? 'Wallet' : label;
-  $('#nav-wallet').setAttribute('aria-label', store.sample ? 'Join Breakday' : 'Your wallet');
-  $('#chip').textContent = store.sample && view !== 'home' && view !== 'founding' && view !== 'friend' && !(view === 'new' && draft.live) ? 'Sample' : 'Testnet';
+  const walletButton = $('#nav-wallet');
+  const amount = label.length > (innerWidth < 380 ? 6 : 10) ? 'Wallet' : label;
+  walletButton.textContent = store.sample ? 'Join' : amount;
+  walletButton.setAttribute('aria-label', store.sample ? 'Join Breakday' : 'Your wallet');
+  if (!store.sample) {
+    const hint = document.createElement('small');
+    hint.textContent = 'Practice funds';
+    walletButton.prepend(hint);
+    walletButton.setAttribute('aria-description', 'Practice funds · ' + amount);
+  } else walletButton.removeAttribute('aria-description');
+  $('#chip').hidden = !(store.sample && view !== 'home' && view !== 'founding' && view !== 'friend' && !(view === 'new' && draft.live));
   $('#nav-me').innerHTML = avatar('sm');
   if(desk==='in' && store.address)updateSocial(store.address);
   const news = loaded && !store.sample && view !== 'home' ? notices(scene(), letters).filter(n => n.at > prefs.noticesSeenAt * 1000).length : 0;

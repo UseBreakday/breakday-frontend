@@ -79,6 +79,8 @@ test('letting go too soon keeps it shut', async ({ page }) => {
 });
 
 test('starting a vault, with a name that tries to be code', async ({ page }) => {
+  // The animated multi-step wizard can exceed a minute under software rendering on CI.
+  test.setTimeout(120_000);
   await page.goto('/#vaults');
   await page.locator('a.v.add').click();
   await page.getByLabel('Previous goal', { exact: true }).click();
@@ -111,7 +113,7 @@ test('starting a vault, with a name that tries to be code', async ({ page }) => 
 test('a plan comes before the wallet, and survives leaving the page', async ({ page }) => {
   await page.goto('/');
   await page.locator('#nav-go').click();
-  await expect(page.locator('#chip')).toHaveText('Testnet');
+  await expect(page.locator('#chip')).toBeHidden();
   const next = page.locator('[data-do=next]');
   await page.getByLabel('Previous goal', { exact: true }).click();
   await page.getByLabel('Previous goal', { exact: true }).click();
@@ -170,7 +172,12 @@ test('waiting vault walkthrough separates sample and ledger evidence', async ({ 
   await page.goto('/');
   await page.getByRole('link', { name: 'Testnet receipts' }).click();
   await expect(page.locator('main')).toContainText('unsigned simulation');
-  await expect(page.locator('ol a')).toHaveCount(4);
-  await expect(page.locator('main')).toContainText('older contract');
+  await expect(page.locator('ol a')).toHaveCount(5);
+  await expect(page.locator('main')).toContainText('Withdraw 7 at maturity');
+  await page.route('https://horizon-testnet.stellar.org/**', r => r.fulfill({ json: { successful: true, hash: 'wrong' } }));
+  await page.route('https://soroban-testnet.stellar.org/**', r => r.fulfill({ json: { jsonrpc: '2.0', error: {code:-1,message:'unavailable'} } }));
+  await page.locator('#verify').click();
+  await expect(page.locator('ol output')).toHaveText(Array(5).fill('Mismatch'));
+  await expect(page.locator('#status')).toContainText('0 of 5');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
