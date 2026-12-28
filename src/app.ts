@@ -1,4 +1,4 @@
-import { clearSocial, updateSocial, openChat } from "./chat";
+import { editPhoto, clearSocial, updateSocial, openChat } from "./chat";
 import { deck, mountDeck } from './deck';
 import { drawer, receipt, transferButtons } from './transfers';
 import { access, snapshot, converted, equivalent, decimal, readMinor, type Code, type Direction } from './exchange';
@@ -1054,6 +1054,19 @@ document.addEventListener('click', async e => {
   if(act==='mark-read'){
     setPrefs({noticesSeenAt:Math.floor(Date.now()/1000)});
     refreshView(); say('All caught up'); return;
+  }
+  if (act === 'profile-photo') {
+    if (store.sample || (!wallet && desk !== 'in')) {
+      const action=await ask('<h2>Profile picture</h2><p>Join Breakday to add a photo. Only accepted friends can see it.</p><div class="st"><button class="pill dark full" data-x="join">Join Breakday</button><button class="pill soft full" data-x="cancel">Cancel</button></div>');
+      if (action==='join' && await join()) renderProfile();
+      return;
+    }
+    const address=store.address;
+    if (address && await signIn() && store.address===address && view==='profile') {
+      updateSocial(address);
+      await editPhoto(address);
+    }
+    return;
   }
   if (act === "open-chat") { if (!wallet) return say("Join Breakday to use chat."); if (await signIn()) openChat(); return; }
   if (f) { filter = f as Filter; list(); $(`#v-vaults [data-filter="${f}"]`).focus({ preventScroll: true }); }

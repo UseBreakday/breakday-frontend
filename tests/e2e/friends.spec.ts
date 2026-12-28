@@ -150,3 +150,38 @@ test('stopping and confirming wait for a press, and dead links say so', async ({
   await page.goto(`/#friend-${TOKEN}`);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('This link doesn’t work any more.');
 });
+
+test('profile picture preview, cancel, save and remove',async({page})=>{
+  await page.emulateMedia({reducedMotion:"reduce"});
+  let photo='';
+  await service(page,path=>{
+    if(path==='GET /me')return {json:{address:ME,email:null,emailVerified:false}};
+    if(path==='GET /vaults')return {json:{vaults:[]}};
+    if(path==='POST /chat'){
+      const body=calls.at(-1)!.body as {action:string;photo:string};
+      if(body.action==='photo')photo=body.photo;
+      return {json:{handle:'demo',photo,unread:0,requests:0}};
+    }
+  });
+  await realVault(page);
+  await page.goto('/#profile');
+  await expect(page.locator('[data-handle]')).toHaveText('@demo');
+  const camera=page.locator('.photo-camera'),sheet=page.locator('#sheet');
+  await camera.click();
+  await sheet.locator('input[type=file]:visible').setInputFiles('public/icons/192.png');
+  await expect(sheet.locator('canvas')).toBeVisible();
+  await sheet.getByText('Cancel').click();
+  expect(photo).toBe('');
+  await page.locator('[data-panel=edit] summary').click();
+  await page.locator('[data-panel=edit] [data-act=profile-photo]').click();
+  await sheet.locator('input[type=file]:visible').setInputFiles('public/icons/192.png');
+  await expect(sheet.locator('canvas')).toBeVisible();
+  await sheet.getByText('Save picture').click();
+  await expect(camera.locator('canvas')).toBeVisible();
+  expect(photo).toHaveLength(9216);
+  await camera.click();
+  await sheet.locator('[data-x=remove]').click();
+  await sheet.locator('[data-x=yes]').click();
+  await expect(camera.locator('canvas')).toHaveCount(0);
+  expect(photo).toBe('');
+});

@@ -71,7 +71,7 @@ export function updateSocial(address:string) {
   if(document.hidden || pending || Date.now()-checked<20000 || document.querySelector('.chat-box'))return;
   pending=true;checked=Date.now();
   api<Summary>('summary').then(data=>{
-    if(owner!==address)return;
+    if(owner!==address || editingPhoto)return;
     if(summary && (!data.handle || (summary.photo && !data.photo)))resetIdentity();
     summary=data;updateSocial(address);
   }).catch(()=>{}).finally(()=>{pending=false});
@@ -234,4 +234,64 @@ export function openChat() {
       if(status.querySelector('[data-chat=retry]'))status.textContent='';
     }).catch(failure).finally(()=>{polling=undefined});
   },3500);
+}
+
+let editingPhoto = false;
+export async function editPhoto(address:string) {
+  if (editingPhoto || address !== owner) return;
+  editingPhoto = true;
+  const active = () => owner === address && location.hash === '#profile';
+  try {
+    const me = await api<Summary>('summary');
+    if (!active() || document.querySelector('dialog[open]')) return;
+    if (!me.handle) {
+      const choice = await ask('<h2>Choose a username first</h2><p>Your photo is shared with accepted friends. Set up a username, then tap Photo next to it.</p><div class="st"><button class="pill dark full" data-x="start">Choose username</button><button class="pill soft full" data-x="cancel">Cancel</button></div>');
+      if (choice === 'start' && active()) openChat();
+      return;
+    }
+    let photo = '', loading = false, error = '';
+    const choice = ask(`<h2>Profile picture</h2><div class="photo-preview">${me.photo ? face(me) : ''}</div>
+      <p>Only accepted friends can see your picture. Choose a JPEG, PNG or WebP up to 5 MB.</p>
+      <input class="photo-picker" aria-label="Choose profile picture" type="file" accept="image/png,image/jpeg,image/webp">
+      <p role="alert"></p><div class="st"><button class="pill dark full" data-x="save" disabled>Save picture</button>
+      ${me.photo ? '<button class="pill soft full" data-x="remove">Remove picture</button>' : ''}
+      <button class="pill soft full" data-x="cancel">Cancel</button></div>`, action =>
+        action==='save' && (!photo || loading) ? error || 'Choose a picture first.' : null);
+    const input = document.querySelector<HTMLInputElement>('#sheet .photo-picker')!;
+    const preview = document.querySelector<HTMLElement>('#sheet .photo-preview')!;
+    const save = document.querySelector<HTMLButtonElement>('#sheet [data-x=save]')!;
+    const alert = document.querySelector<HTMLElement>('#sheet [role=alert]')!;
+    paint(preview,me);
+    input.onchange = async () => {
+      const file = input.files?.[0];
+      save.disabled = true;
+      photo = error = alert.textContent = '';
+      if (!file) return;
+      input.disabled = loading = true;
+      try {
+        photo = await shrink(file);
+        preview.innerHTML = face({...me,photo});
+        paint(preview,{...me,photo});
+        save.disabled = false;
+      } catch(e) {
+        alert.textContent = error = e instanceof Error ? e.message : 'Choose another picture.';
+      } finally { input.disabled = loading = false; }
+    };
+    const action = await choice;
+    if (!active()) return;
+    if (action === 'remove') {
+      if (await ask('<h2>Remove profile picture?</h2><p>Your initials will appear instead.</p><div class="st"><button class="pill soft full" data-x="cancel" autofocus>Cancel</button><button class="pill dark full" data-x="yes">Remove picture</button></div>') !== 'yes') return;
+      photo = '';
+    } else if (action !== 'save' || !photo) return;
+    if (!active()) return;
+    await api('photo',{photo});
+    if (owner !== address) return;
+    resetIdentity();
+    summary = {...me,photo:photo || null};
+    checked = 0;
+    updateSocial(address);
+    say(photo ? 'Profile picture updated.' : 'Profile picture removed.');
+  } catch {
+    if (active()) say('Could not update your picture. Check your connection and try again.');
+  } finally { editingPhoto = false; }
 }
