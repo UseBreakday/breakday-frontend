@@ -11,7 +11,7 @@ import { drop, keep, seen, SeenStore } from './offline';
 import { allowTaps, canInstall, install, lookAtTaps, renewTaps, startDevice, startTaps, stopTaps } from './device';
 import { planned, scrub, showHome, startHome } from './home';
 import { bars, line } from './charts';
-import { about, local, rateFor, setRates, shown, toUsd } from './currency';
+import { balance, referenceAmount, local, rateFor, setRates, shown, toUsd } from './currency';
 import { csv, pdf, save, explorer } from './export';
 import { CATEGORIES, everyText, again, IDEAS, nextTurn, type Category, type Hopes, type Plan, type Skip } from './habits';
 import { advicePanel, coachPage, coachStart, earned, ideasPage, medal, planCard, planForm } from './habit-screens';
@@ -191,7 +191,7 @@ async function ready(): Promise<boolean> {
 }
 const HOME: Record<string, string> = { vault: 'vaults', coach: 'vaults', ideas: 'vaults', groups: 'vaults', group: 'vaults', gifts: 'vaults' };
 function bar(): void {
-  $('#nav-wallet').textContent = store.sample ? 'Join' : loaded ? shown(store.wallet) : '…';
+  $('#nav-wallet').textContent = store.sample ? 'Join' : loaded ? balance(store.wallet) : '…';
   $('#nav-wallet').setAttribute('aria-label', store.sample ? 'Join Breakday' : 'Your wallet');
   $('#chip').textContent = store.sample && view !== 'home' && view !== 'founding' && view !== 'friend' && !(view === 'new' && draft.live) ? 'Sample' : 'Testnet';
   $('#nav-me').innerHTML = avatar('sm');
@@ -204,7 +204,7 @@ function bar(): void {
 $('#nav-wallet').addEventListener('click', async () => {
   if (store.sample) { if (await join()) location.hash = '#vaults'; return; }
   const a = store.address!;
-  const choice = await ask(`<h2>${shown(store.wallet)}</h2><p>Test USDC in your wallet, ready to save${about(store.wallet) ? `, ${about(store.wallet)}` : ''}.</p><p class="soft" title="${esc(a)}">${esc(a.slice(0, 6))}…${esc(a.slice(-6))}</p><div class="st"><div class="pair"><button class="pill dark big" data-x="in" autofocus>Receive</button><button class="pill dark big" data-x="send">Send</button></div>${store.wallet < units(5) ? '<button class="pill soft big full" data-x="get">Get test money</button>' : ''}${mailOn ? '<button class="pill soft big full" data-x="mail">Reminders and privacy</button>' : ''}<button class="pill soft big full" data-x="out">${wallet?.name === 'passkey' ? 'Leave this device' : 'Disconnect'}</button><button class="pill soft big full" data-x="ok">Done</button></div>`);
+  const choice = await ask(`<h2>${balance(store.wallet)}</h2><p>${referenceAmount(store.wallet)} Test USDC in your wallet, ready to save.</p><p class="soft" title="${esc(a)}">${esc(a.slice(0, 6))}…${esc(a.slice(-6))}</p><div class="st"><div class="pair"><button class="pill dark big" data-x="in" autofocus>Receive</button><button class="pill dark big" data-x="send">Send</button></div>${store.wallet < units(5) ? '<button class="pill soft big full" data-x="get">Get test money</button>' : ''}${mailOn ? '<button class="pill soft big full" data-x="mail">Reminders and privacy</button>' : ''}<button class="pill soft big full" data-x="out">${wallet?.name === 'passkey' ? 'Leave this device' : 'Disconnect'}</button><button class="pill soft big full" data-x="ok">Done</button></div>`);
   if (choice === 'get') { const r = await run(APPROVE, () => store.getTestMoney()); if (r.ok) { say(`You have ${usd(store.wallet)} to save`); route(); } }
   if (choice === 'mail') await reminders();
   if (choice === 'in') await moneyIn();
@@ -403,7 +403,7 @@ let filter: Filter = 'all', sort: Sort = 'opens';
 function list(): void {
   const el = $('#v-vaults');
   if (!loaded) { el.innerHTML = failed ? RETRY : WAIT; return; }
-  const card = (v: Vault, first: boolean) => `<div class="v${first ? ' wide' : ''}"><a href="#vault-${v.id}" aria-label="${esc(v.name)}"><canvas data-id="${v.id}" aria-hidden="true"></canvas><div class="c"><b>${shown(v.saved)}</b><span>of ${shown(v.target)}</span></div><div class="b"><div><h2>${esc(v.name)}</h2>${badge(v.kind, first ? 'xl' : '')}<p>${v.closed ? 'Opened' : isReady(v) ? 'Ready to open' : `Opens ${untilText(opensAt(v))}`}</p></div>${first && isReady(v) ? '<span class="pill white">Open it</span>' : ''}</div>${v.closed || isReady(v) ? '' : standing(v, false)}</a>${v.closed ? `<button type="button" class="arch" data-archive="${v.id}">${prefs.archived.includes(v.id) ? 'Bring back' : 'Archive'}</button>` : ''}</div>`;
+  const card = (v: Vault, first: boolean) => `<div class="v${first ? ' wide' : ''}"><a href="#vault-${v.id}" aria-label="${esc(v.name)}"><canvas data-id="${v.id}" aria-hidden="true"></canvas><div class="c"><b>${balance(v.saved)}</b><span>of ${balance(v.target)}</span></div><div class="b"><div><h2>${esc(v.name)}</h2>${badge(v.kind, first ? 'xl' : '')}<p>${v.closed ? 'Opened' : isReady(v) ? 'Ready to open' : `Opens ${untilText(opensAt(v))}`}</p></div>${first && isReady(v) ? '<span class="pill white">Open it</span>' : ''}</div>${v.closed || isReady(v) ? '' : standing(v, false)}</a>${v.closed ? `<button type="button" class="arch" data-archive="${v.id}">${prefs.archived.includes(v.id) ? 'Bring back' : 'Archive'}</button>` : ''}</div>`;
   inPlace(el, dashboard(scene(), filter, sort, card));
   const plot = el.querySelector<HTMLElement>('[data-plot]'), from = Math.min(...(scene().moments ?? []).map(m => m.at));
   if (plot) line(plot, plots(scene(), from, Date.now()).growth, shown, prefs.hideBalance);
@@ -1073,17 +1073,17 @@ function vault(): void {
   if (v.closed) {
     $('#v-vault').classList.add('lit');
     mid.innerHTML = '';
-    low.innerHTML = `<h2>${shown(gone ? opened!.amount : v.saved)} ${gone ? 'is yours.' : 'was yours.'}</h2><p>${gone ? 'It’s back in your wallet.' : 'You opened this vault and took the money out.'}</p><div class="row"><button class="pill white big" data-again>Start the next one</button><a class="pill glass big" href="#new">Save for something else</a></div>`;
+    low.innerHTML = `<h2>${balance(gone ? opened!.amount : v.saved)} ${gone ? 'is yours.' : 'was yours.'}</h2><p>${gone ? 'It’s back in your wallet.' : 'You opened this vault and took the money out.'}</p><div class="row"><button class="pill white big" data-again>Start the next one</button><a class="pill glass big" href="#new">Save for something else</a></div>`;
     lead({ R: 0.5, cy: 0.1, glow: 2, spread: 1.2, blade: 1, iris: 1, flood: 1 }, 3);
     side.innerHTML = (log(v) || facts(v)) + addedCard(v, undefined, added, false) + friendCard(v);
     return;
   }
-  mid.innerHTML = `<b>${shown(v.saved)}</b><span>${day ? 'The day has come' : `opens ${untilText(opensAt(v))}`}</span>`;
+  mid.innerHTML = `<b>${balance(v.saved)}</b><span>${day ? 'The day has come' : `opens ${untilText(opensAt(v))}`}</span>`;
   low.innerHTML = day ? '<button class="hold" id="open-it" type="button"><i></i><span>Hold to open</span></button>' : '';
   fitVault();
   lead(pose(v), 5);
   const f = share(v) * 100;
-  const head = `<div class="card"><div class="top"><h1>${esc(v.name)}</h1>${eye()}</div>${badge(v.kind, 'lg')}<div class="prog" role="img" aria-label="${Math.floor(f)}% saved"><i style="width:${f}%;--w:${1e4 / Math.max(f, 1)}%"></i></div><p class="soft">${left(v) ? `${shown(left(v))} to go, out of ${shown(v.target)}` : `You reached ${shown(v.target)}`}${about(v.saved) ? `<br>${shown(v.saved)} is ${about(v.saved)}` : ''}</p>${standing(v, day)}</div>`;
+  const head = `<div class="card"><div class="top"><h1>${esc(v.name)}</h1>${eye()}</div>${badge(v.kind, 'lg')}<div class="prog" role="img" aria-label="${Math.floor(f)}% saved"><i style="width:${f}%;--w:${1e4 / Math.max(f, 1)}%"></i></div><p class="soft">${left(v) ? `${balance(left(v))} to go, out of ${balance(v.target)}` : `You reached ${balance(v.target)}`}${referenceAmount(v.saved) ? `<br>${balance(v.saved)} is ${referenceAmount(v.saved)}` : ''}</p>${standing(v, day)}</div>`;
   const short = amount > store.wallet;
   const add = `<div class="card"><h3>Add money</h3><div class="amts" role="group" aria-label="How much to add">${PRESETS.map(a => `<button type="button" data-amt="${a}" aria-pressed="${!typed && units(a) === amount}">$${a}</button>`).join('')}</div><input class="type" id="v-amt" inputmode="decimal" autocomplete="off" aria-label="Or type an amount in dollars" placeholder="Or type an amount" value="${esc(typed)}"><button class="pill dark big full" data-do="add" ${short ? 'disabled' : ''}>${addText()}</button>${store.sample ? '' : '<button type="button" class="quiet more" data-act="money-in">Put money in your wallet</button>'}</div>`;
   const early = v.earlyAt && !day ? `<div class="card"><h3>Opens early, ${esc(withTime(v.earlyAt))}</h3><p class="soft">You can still change your mind.</p><button class="pill dark" style="margin-top:14px" data-do="undo">Keep it shut</button></div>` : '';
@@ -1101,7 +1101,7 @@ function vault(): void {
   });
 }
 const addText = () => (amount > store.wallet ? 'Not enough in your wallet' : `Add ${usd(amount)}`);
-const facts = (v: Vault) => `<div class="card"><dl><div><dt>${v.closed ? 'Date you chose' : 'Opens'}</dt><dd>${full(v.openAt)}</dd></div>${left(v) && !v.closed ? `<div><dt>To get there</dt><dd>${shown(perWeek(left(v), daysUntil(v.openAt)))} a week</dd></div>` : ''}${v.closed ? '' : `<div><dt>Kind of lock</dt><dd>${RULES[v.rule].name}</dd></div>`}${v.giver ? `<div><dt>A gift from</dt><dd>${esc(brief(v.giver))}</dd></div>` : ''}<div><dt>Started</dt><dd>${full(v.createdAt)}</dd></div>${v.friend ? `<div><dt>Friend</dt><dd>${esc(v.friend)}</dd></div>` : ''}</dl></div>`;
+const facts = (v: Vault) => `<div class="card"><dl><div><dt>${v.closed ? 'Date you chose' : 'Opens'}</dt><dd>${full(v.openAt)}</dd></div>${left(v) && !v.closed ? `<div><dt>To get there</dt><dd>${balance(perWeek(left(v), daysUntil(v.openAt)))} a week</dd></div>` : ''}${v.closed ? '' : `<div><dt>Kind of lock</dt><dd>${RULES[v.rule].name}</dd></div>`}${v.giver ? `<div><dt>A gift from</dt><dd>${esc(brief(v.giver))}</dd></div>` : ''}<div><dt>Started</dt><dd>${full(v.createdAt)}</dd></div>${v.friend ? `<div><dt>Friend</dt><dd>${esc(v.friend)}</dd></div>` : ''}</dl></div>`;
 function log(v: Vault): string {
   const history = extras.get(v.id)?.history;
   if (!store.sample && history?.length) return `<div class="card"><h3>What happened</h3><dl>${history.slice(0, 8).map(m => `<div><dt>${full(m.at * 1000)}</dt><dd>${esc(MOMENTS[m.type] ?? m.type)}${m.amount ? ` ${shown(BigInt(m.amount))}` : ''}</dd></div>`).join('')}</dl></div>`;

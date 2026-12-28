@@ -35,9 +35,9 @@ test('the dashboard adds up, filters, sorts and hides amounts', async ({ page })
   await page.goto('/#vaults');
   const v = page.locator('#v-vaults');
   await expect(v).toContainText('Ada');
-  await expect(v.locator('h1')).toHaveText('$1,510');
-  await expect(v.locator('.lead').first()).toContainText('about ₦2,265,000');
-  await expect(v.locator('.strip')).toContainText('Ready to take out$700');
+  await expect(v.locator('h1')).toHaveText('₦2,265,000');
+  await expect(v.locator('.lead').first()).toContainText('$1,510 in test USDC');
+  await expect(v.locator('.strip')).toContainText('Ready to take out₦1,050,000');
   await expect(v).toContainText('Rates By Exchange Rate API');
   await noSideScroll(page);
   await v.getByRole('button', { name: 'Ready to open' }).click();
@@ -181,4 +181,22 @@ test('receipts are off until asked for, and the profile says what they need', as
   await expect(receipts).toBeChecked();
   await page.reload();
   await expect(receipts).toBeChecked();
+});
+
+test('switching balance currency updates vaults and persists across reload', async ({page}) => {
+  await start(page);
+  await page.goto('/#profile');
+  await page.locator('[data-panel=display] summary').click();
+  await page.locator('[data-pref=currency]').selectOption('NGN');
+  await page.goto('/#vaults');
+  await page.reload();
+  await expect(page.locator('#v-vaults h1')).toHaveText('₦2,265,000');
+  await expect(page.locator('.v .c b').first()).toContainText('₦');
+  await expect(page.locator('#v-vaults .purse b')).toHaveText('₦468,000');
+  await noSideScroll(page);
+  await page.goto('/#profile');
+  await page.locator('[data-panel=display] summary').click();
+  await page.locator('[data-pref=currency]').selectOption('USD');
+  await page.goto('/#vaults');
+  await expect(page.locator('#v-vaults h1')).toHaveText('$1,510');
 });

@@ -29,3 +29,13 @@ export const HIDDEN = '••••';
 /** An amount on screen, unless the person has hidden them. */
 export const shown = (amount: bigint): string => (prefs.hideBalance ? HIDDEN : usd(amount));
 export const about = (amount: bigint): string => { const l = prefs.hideBalance ? '' : local(amount); return l && `about ${l}`; };
+
+/** Display only. Never use the converted estimate to construct a payment. */
+export function balance(amount: bigint): string {
+  if (prefs.hideBalance) return HIDDEN;
+  const estimate = local(amount);
+  if (!estimate) return usd(amount);
+  return prefs.currency === 'CAD' ? 'CA' + estimate : estimate;
+}
+export const referenceAmount = (amount: bigint): string =>
+  prefs.hideBalance || !local(amount) ? '' : usd(amount);

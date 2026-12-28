@@ -1,5 +1,5 @@
 import { renderSVG } from 'uqr';
-import { local, shown } from './currency';
+import { balance, local, shown } from './currency';
 import { esc } from './dom';
 import { usd } from './money';
 import { siteLink, whatsApp } from './together';
@@ -31,4 +31,4 @@ export function confirmSheet(to: string, amount: bigint, memo?: Memo): string {
   return `<h2>Send ${usd(amount)}?</h2><dl class="facts"><div><dt>They get</dt><dd>${usd(amount)}${mine ? `, about ${mine}` : ''}</dd></div>${memo ? `<div><dt>${memo.type === 'id' ? 'Memo ID' : 'Memo text'}</dt><dd>${esc(memo.value)}</dd></div>` : ''}</dl><p>To this address. Check the first and last letters.</p><p class="secret small" translate="no">${esc(spaced(to))}</p><p>You can’t take it back.</p><div class="st"><button class="pill dark big full" data-x="yes">Send it</button><button class="pill soft big full" data-x="no">Not now</button></div>`;
 }
 /** Shown on the dashboard, next to what is locked. */
-export const purse = (free: bigint): string => `<div class="card purse"><div><span class="soft">In your wallet</span><b>${shown(free)}</b></div><div class="row"><button type="button" class="pill soft" data-act="money-in">Receive</button><button type="button" class="pill soft" data-act="money-out">Send</button></div></div>`;
+export const purse = (free: bigint): string => `<div class="card purse"><div><span class="soft">In your wallet</span><b>${balance(free)}</b></div><div class="row"><button type="button" class="pill soft" data-act="money-in">Receive</button><button type="button" class="pill soft" data-act="money-out">Send</button></div></div>`;

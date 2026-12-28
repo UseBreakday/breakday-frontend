@@ -1,4 +1,4 @@
-import { about, HIDDEN, local, shown } from './currency';
+import { balance, about, HIDDEN, local, shown } from './currency';
 import { count, full, iso, monthStart, plus, short, today } from './dates';
 import { esc } from './dom';
 import { badge } from './icons';
@@ -38,7 +38,7 @@ export function upNext(s: Scene, plans: Plan[]): string {
 }
 export function unspent(skips: Skip[]): string {
   const month = skips.filter(x => x.at >= monthStart(Date.now()).getTime());
-  return month.length ? `<p class="unspent">You put away <b>${shown(add(month))}</b> this month instead of spending it.</p>` : '';
+  return month.length ? `<p class="unspent">You put away <b>${balance(add(month))}</b> this month instead of spending it.</p>` : '';
 }
 
 /* In insights */
