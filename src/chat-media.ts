@@ -1,3 +1,4 @@
+import {voiceWave} from './voice';
 import { call } from './api';
 import { esc } from './dom';
 
@@ -56,6 +57,33 @@ export function mediaControls(status:HTMLElement,refresh:()=>Promise<void>){
       (sending?'<button class="pill dark full" data-share>Send attachment</button>':''));
     cleanup=()=>URL.revokeObjectURL(url);
     const el=d.querySelector('img,audio') as HTMLImageElement|HTMLAudioElement|null;
+    if(el instanceof HTMLAudioElement){
+      const send=d.querySelector<HTMLButtonElement>('[data-share]');
+      if(send)send.disabled=true;
+      el.preload='auto';
+      el.onloadedmetadata=()=>{if(send&&el.duration>0)send.disabled=false};
+      el.onerror=async()=>{
+        if(panel!==d)return;
+        if(send)send.disabled=true;
+        if(!sending&&blob.type!=='audio/wav'){
+          try{
+            const wav=await voiceWave(blob);
+            if(panel===d)preview(pair,wav,false);
+            return;
+          }catch{/* Keep the original available for download. */}
+        }
+        if(panel!==d)return;
+        el.hidden=true;
+        const info=document.createElement('p');
+        info.textContent=sending?'Cannot preview this recording. Please record again.':'This browser could not play this note. Download it or ask the sender to record it again.';
+        el.after(info);
+        if(!sending){
+          const link=document.createElement('a');link.href=url;
+          link.download='voice-note.'+(blob.type==='audio/mp4'?'m4a':blob.type.slice(6));
+          link.textContent='Download original';info.after(link);
+        }
+      };
+    }
     if(el)el.src=url;else d.querySelector('a')!.href=url;
     if(!sending){d.querySelector('[data-dismiss]')!.textContent='Close';return}
     const share=d.querySelector<HTMLButtonElement>('[data-share]')!;
@@ -97,16 +125,20 @@ export function mediaControls(status:HTMLElement,refresh:()=>Promise<void>){
         if(!window.MediaRecorder||!navigator.mediaDevices)throw Error('Recording is unavailable in this browser.');
         stream=await navigator.mediaDevices.getUserMedia({audio:true});
         if(panel!==d){stop(stream);return}
-        const mimeType=['audio/webm','audio/mp4','audio/ogg'].find(t=>MediaRecorder.isTypeSupported(t));
+        const mimeType=['audio/mp4;codecs=mp4a.40.2','audio/webm;codecs=opus','audio/mp4','audio/webm','audio/ogg'].find(t=>MediaRecorder.isTypeSupported(t));
         if(!mimeType)throw Error('Unsupported recording format.');
         const recorder=new MediaRecorder(stream,{mimeType,audioBitsPerSecond:64000});
         const parts:Blob[]=[];
         recorder.ondataavailable=e=>parts.push(e.data);
-        recorder.onstop=()=>{
+        recorder.onstop=async()=>{
           stop(stream);
           if(panel!==d)return;
-          try{preview(pair,new Blob(parts,{type:mimeType}),true)}
-          catch(err){close();report(err)}
+          record.disabled=true;record.textContent='Checking audio…';
+          try{
+            const wave=await voiceWave(new Blob(parts,{type:recorder.mimeType||mimeType}));
+            if(panel===d)preview(pair,wave,true);
+          }
+          catch(err){if(panel===d){close();report(err)}}
         };
         d.querySelectorAll('label').forEach(l=>l.remove());
         const audio=new AudioContext(), analyser=audio.createAnalyser();
@@ -136,7 +168,7 @@ export function mediaControls(status:HTMLElement,refresh:()=>Promise<void>){
   }
   async function download(pair:string,post:string){
     const {mime,data}=await request<{mime:string;data:string}>('download',pair,{post});
-    if(!['image/jpeg','image/png','audio/webm','audio/mp4','audio/ogg','application/pdf'].includes(mime))throw Error('Unsupported attachment.');
+    if(!['image/jpeg','image/png','audio/webm','audio/mp4','audio/ogg','audio/wav','application/pdf'].includes(mime))throw Error('Unsupported attachment.');
     preview(pair,new Blob([Uint8Array.from(atob(data),c=>c.charCodeAt(0))],{type:mime}),false);
   }
   function dial(pair:string,handle:string,video:boolean,incoming?:Ring){

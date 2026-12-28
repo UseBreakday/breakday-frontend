@@ -188,7 +188,7 @@ test('profile picture preview, cancel, save and remove',async({page})=>{
 
 test('friend media and two browser call signaling',async({page,context})=>{
   test.setTimeout(90000);
-  let offer='',answer='',photo='',video=false;
+  let offer='',answer='',photo='',video=false,voice='';
   const other=await context.newPage();
   for(const client of [page,other]){
     await client.addInitScript(()=>{
@@ -210,11 +210,13 @@ test('friend media and two browser call signaling',async({page,context})=>{
       if(path!=='POST /chat')return;
       const b=calls.at(-1)!.body as {action:string;data:string;mime:string;text:string};
       if(b.action==='attach'&&b.mime==='image/jpeg')photo=b.data;
+      if(b.action==='attach'&&b.mime==='audio/wav')voice=b.data;
+      if(b.action==='download')return {json:{mime:'audio/wav',data:voice}};
       if(b.action==='offer'){offer=b.data;video=b.text==='video'}
       if(b.action==='answer')answer=b.data;
       if(b.action==='hangup'){offer='';answer=''}
       return {json:{id:'1',handle:'demo',contacts:[{handle:'friend',state:'accepted',id:'1'}],unread:0,requests:0,
-        posts:[],ring:offer?{id:'1',video,mine,answered:!!answer,sdp:mine?answer:offer}:null}};
+        posts:voice?[{id:'42',text:'Voice note',mine,mime:'audio/wav',seen:true,sent:'2026-12-28T12:00:00Z'}]:[],ring:offer?{id:'1',video,mine,answered:!!answer,sdp:mine?answer:offer}:null}};
     });
     await realVault(client,true);
     await client.goto('/#friends');
@@ -231,7 +233,15 @@ test('friend media and two browser call signaling',async({page,context})=>{
   await page.waitForTimeout(900);
   await page.getByText('Stop and preview').click();
   await expect(page.locator('.chat-media audio')).toBeVisible();
-  await page.locator('.chat-media [data-dismiss]').click();
+  await page.getByText('Send attachment').click({timeout:5000});
+  await other.locator('[data-chat=download]').click({timeout:9000});
+  const player=other.locator('.chat-media audio');
+  await player.evaluate(async el=>{await (el as HTMLAudioElement).play()});
+  await expect.poll(()=>player.evaluate(el=>(el as HTMLAudioElement).currentTime)).toBeGreaterThan(0.1);
+  const pcm=Buffer.from(voice,'base64');
+  expect(pcm.toString('ascii',0,4)).toBe('RIFF');
+  expect(pcm.subarray(44).some(x=>x!==0)).toBe(true);
+  await other.locator('.chat-media [data-dismiss]').click();
   for(const action of ['voice','video']){
     await page.locator('[data-chat='+action+']').click();
     await page.getByText('Start call').click();
