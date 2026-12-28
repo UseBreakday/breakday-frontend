@@ -108,6 +108,7 @@ test('vaults stay on screen without Stellar, marked as old, and nothing can be c
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   // Disconnecting takes the copy with it.
   await page.evaluate(() => { location.hash = '#profile'; });
+  await expect(page.locator('#stale')).toHaveCSS('position','static');
   await page.locator('[data-panel=wallet] summary').click();
   await page.getByRole('button', { name: 'Disconnect' }).click();
   await expect(page.locator('#stale')).toBeEmpty();

@@ -436,3 +436,7 @@ dialog .facts{margin:14px 0 6px;text-align:left}dialog .facts dd{overflow-wrap:a
 .photo-preview canvas{width:88px;height:88px;border-radius:50%}
 .photo-picker{display:block;width:100%;min-height:44px;margin:12px 0;font-size:15px}
 .photo-picker::file-selector-button{border:none;border-radius:24px;background:var(--field);color:var(--ink);height:44px;padding:0 16px;font-weight:600}
+body[data-view=profile] #stale:not(:empty){position:static;transform:none;margin:0 auto 12px;width:min(620px,calc(100% - 32px));justify-content:space-between;font-size:14px}
+body[data-view=profile] main:has(#stale:not(:empty)){padding-top:calc(100px + env(safe-area-inset-top))}
+body[data-view=profile] #stale:not(:empty)+#v-profile{padding-top:12px;padding-bottom:60px}
+#stale button{white-space:nowrap}

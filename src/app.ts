@@ -89,10 +89,40 @@ let backed = false;
 const remember = (w: Pick<Wallet, 'name' | 'address' | 'credential'> | null) => {
   try { if (w) localStorage.setItem(SAVED, JSON.stringify({ name: w.name, address: w.address, ...(w.credential ? { credential: w.credential, backed } : {}) })); else localStorage.removeItem(SAVED); } catch { /* private mode */ }
 };
+let retryTimer=0,retryDelay=15000,recovering=false;
+function scheduleRecovery(){
+  clearTimeout(retryTimer);
+  if(store instanceof SeenStore&&wallet&&navigator.onLine&&!document.hidden)
+    retryTimer=window.setTimeout(()=>void recover(),retryDelay);
+}
+async function recover(){
+  if(recovering||!wallet||!(store instanceof SeenStore))return;
+  clearTimeout(retryTimer);
+  if(busy||document.hidden||document.querySelector('dialog[open],main input:focus,main textarea:focus')){
+    scheduleRecovery();return;
+  }
+  const saved=store,account=wallet;
+  recovering=true;
+  const button=$<HTMLButtonElement>('#stale button');
+  if(button){button.disabled=true;button.textContent='Checking…'}
+  try{
+    // Never expose partially refreshed balances or enable writes while reconnecting.
+    const next=await onChain(account);
+    await next.refresh();
+    if(store!==saved||wallet!==account||busy||document.hidden||document.querySelector('dialog[open],main input:focus,main textarea:focus'))return;
+    store=next;loaded=true;failed=false;retryDelay=15000;keep(next);stale();
+    if(view==='vault'){bar();vault()}else refreshView();
+    void meet();
+  }catch{
+    retryDelay=Math.min(120000,retryDelay*2);
+  }finally{
+    recovering=false;
+    if(store===saved)stale();
+  }
+}
 async function load(): Promise<void> {
+  if(store instanceof SeenStore&&wallet)return recover();
   loaded = failed = false;
-  // Looking at an old copy means the connection was gone, so start from the wallet again.
-  if (store instanceof SeenStore && wallet) try { store = await onChain(wallet); } catch { /* handled below */ }
   try {
     if (store instanceof SeenStore) throw new Error('Still offline');
     await store.refresh();
@@ -117,8 +147,11 @@ function fallBack(): boolean {
 function stale(): void {
   const old = store instanceof SeenStore ? store : null;
   document.body.classList.toggle('stale', !!old);
-  $('#stale').innerHTML = old ? `<span>${navigator.onLine ? 'We can’t reach Stellar right now.' : 'You’re offline.'} This is from ${withTime(old.at)}.</span><button type="button" data-act="again">Try again</button>` : '';
+  scheduleRecovery();
+  $('#stale').innerHTML = old ? `<span>${navigator.onLine ? 'Showing saved balances.' : 'You’re offline.'} This is from ${withTime(old.at)}.</span><button type="button" data-act="again">Try again</button>` : '';
 }
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&store instanceof SeenStore)void recover()});
+addEventListener('offline',()=>{if(store instanceof SeenStore)stale()});
 addEventListener('online', () => { if ((store instanceof SeenStore || failed) && !busy) void load(); });
 /** Looking for the extension can take a couple of seconds, so it starts before anyone asks. */
 let looking: Promise<boolean> | undefined;
@@ -1618,6 +1651,8 @@ function route(): void {
   for (const id of ['#nav-insights', '#nav-friends', '#nav-bell', '#nav-me', '#tabs']) $(id).hidden = !inApp;
   document.body.classList.toggle('in-app', inApp);
   document.body.dataset.view = next;
+  if(next==='profile')$('#v-profile').before($('#stale'));
+  else $('#newer').before($('#stale'));
   const up = $<HTMLAnchorElement>('#back');
   up.hidden = !HOME[next];
   up.href = next === 'group' ? '#groups' : '#vaults';
