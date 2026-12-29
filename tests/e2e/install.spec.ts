@@ -73,8 +73,12 @@ test.describe('with the offline worker', () => {
     const lands = (data: string, seen: string[][]) => expect(async () => { await push(data); await expect.poll(shown, { timeout: 1500 }).toEqual(seen); }).toPass({ timeout: 30_000 });
     await lands(JSON.stringify({ title: 'Today is the day', body: '“Rent” is ready to open.', to: '#vault-3', tag: 'today-3' }), [['Today is the day', '“Rent” is ready to open.', '#vault-3']]);
     await lands(JSON.stringify({ title: 'Hi', body: 'x', to: 'https://evil.example', tag: 'today-3' }), [['Hi', 'x', '#notices']]);
-    await push('not json');
-    await expect.poll(async () => (await shown()).map(n => n[0])).toContain('Breakday');
+    // Delivery of a CDP push can lag or be dropped while a worker restarts.
+    // Retry the delivery, just as above; still require the actual fallback notification.
+    await expect(async () => {
+      await push('not json');
+      await expect.poll(shown, { timeout: 1500 }).toContainEqual(['Breakday', 'Something new is waiting for you.', '#notices']);
+    }).toPass({ timeout: 30_000 });
   });
 
   test('a notification opens the right page, and nothing outside the app', async ({ page }) => {
