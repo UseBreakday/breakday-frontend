@@ -1,13 +1,14 @@
 import { Account, Address, BASE_FEE, Contract, Networks, TransactionBuilder, nativeToScVal, rpc, scValToNative } from '@stellar/stellar-sdk';
 
-const owner = 'GAQ3VIECYEJ7NAFK7KAJPU3BDRQKONBK5CP5XV6JCLE5CSQHGGS7HDRM';
+import { PROOF_OWNER as owner, verifyReceipt } from './receipt-verification';
 const contract = 'CCILSO3W3TLQHSCKO23IOR75WZUMI7ALKVVWF55ZIRI7PXABMOZHVT5G';
 const button = document.querySelector<HTMLButtonElement>('#verify')!;
 const status = document.querySelector('#status')!;
 const state = document.querySelector('#state')!;
 
+const server = new rpc.Server('https://soroban-testnet.stellar.org', { timeout: 15000 });
+
 async function checkVault() {
-  const server = new rpc.Server('https://soroban-testnet.stellar.org', { timeout: 15000 });
   const tx = new TransactionBuilder(new Account(owner, '0'), { fee: BASE_FEE, networkPassphrase: Networks.TESTNET })
     .addOperation(new Contract(contract).call('list', Address.fromString(owner).toScVal(),
       nativeToScVal(0, { type: 'u32' }), nativeToScVal(1, { type: 'u32' }))).setTimeout(60).build();
@@ -23,26 +24,27 @@ async function checkRow(row: HTMLLIElement) {
   const label = row.querySelector('output')!;
   label.className = '';
   label.textContent = 'Checking…';
-  try {
-    const response = await fetch('https://horizon-testnet.stellar.org/transactions/' + hash,
-      { cache: 'no-store', signal: AbortSignal.timeout(15000) });
-    if (!response.ok) throw new Error('Unavailable');
-    const r = await response.json();
-    const ok = r.successful === true && r.hash === hash && r.ledger === ledger && r.source_account === owner;
-    label.textContent = ok ? 'Verified' : 'Mismatch';
-    if (ok) label.className = 'ok';
-    return ok;
-  } catch {
-    label.textContent = 'Receipt unavailable · Try again later';
+  if (!hash || !Number.isSafeInteger(ledger)) {
+    label.textContent = 'Invalid recorded receipt';
     return false;
   }
+  const result = await verifyReceipt({ hash, ledger, owner }, async value => {
+    const response = await fetch('https://horizon-testnet.stellar.org/transactions/' + value,
+      { cache: 'no-store', signal: AbortSignal.timeout(15000) });
+    if (!response.ok) throw new Error('Unavailable');
+    return response.json();
+  }, value => server.getTransaction(value));
+  label.textContent = result.status === 'verified' ? 'Verified · ' + result.source
+    : result.status === 'mismatch' ? 'Mismatch' : 'Receipt unavailable · Try again later';
+  if (result.status === 'verified') label.className = 'ok';
+  return result.status === 'verified';
 }
 
 button.onclick = async () => {
   button.disabled = true;
   status.textContent = 'Checking Stellar Testnet…';
   state.textContent = 'Reading the vault…';
-  const rows = Array.from(document.querySelectorAll<HTMLLIElement>('ol li'));
+  const rows = Array.from(document.querySelectorAll<HTMLLIElement>('ol li:has(output)'));
   const [results, closed] = await Promise.all([Promise.all(rows.map(checkRow)), checkVault().catch(() => null)]);
   state.textContent = closed === null ? 'Live vault read unavailable. Recorded result was closed with zero remaining.'
     : closed ? 'Contract confirmed · Closed · 0 remaining · 7 test USDC saved' : 'Vault data differs from the recorded result.';
