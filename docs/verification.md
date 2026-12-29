@@ -43,7 +43,7 @@ The [contract source and tests](https://github.com/UseBreakday/breakday-contract
 | Premature payout / date boundary | `asking_early_waits_two_days`, `a_vault_with_a_wait_gives_no_part_of_its_money`, `cancelling_at_the_last_second_restores_maturity_and_pays_once` | Practice cancellation, date and duplicate payout regression tests |
 | Unauthorized operation | `every_change_needs_the_right_signature` | Practice non-owner rejection (simulation only) |
 | Emergency and strict policies | `an_emergency_gives_its_share_once`, `an_emergency_share_is_exact_and_never_rounds_up`, `a_strict_vault_has_no_way_out` | Exact integer share and strict denial cases |
-| Fixed asset / configuration | `settings_are_fixed_at_deployment`; contract `token_client` resolves only its configured token | Mainnet passphrase rejection; no asset changes in this release |
+| Fixed asset / configuration | `settings_are_fixed_at_deployment`; contract `token_client` resolves only its configured token | Mainnet passphrase rejection; a wallet-substituted asset is rejected before broadcast |
 | Failed payments / accounting | `a_payment_that_fails_leaves_nothing_behind`, `money_always_adds_up` | Existing sending, funding and wallet-RPC regressions |
 | Network outage | Not a contract property | Existing wallet-RPC and sending tests; receipt fallback, missing receipt and mismatch tests |
 
