@@ -1212,6 +1212,9 @@ const current = () => store.vaults.find(v => `#vault-${v.id}` === location.hash)
 const pose = (v: Vault): Look => ({ ...look(v), ...spot(), flare: isReady(v) ? 0.8 : 0 });
 
 function vault(): void {
+  // An async refresh can arrive after the hash changes but before its hashchange handler.
+  // Do not let an obsolete vault render redirect a person away from their new page.
+  if (!/^#vault-\d+$/.test(location.hash)) return;
   const mid = $('#vault-mid'), low = $('#vault-low'), side = $('#vault-side');
   $('#v-vault').classList.remove('lit');
   if (!loaded) { mid.innerHTML = low.innerHTML = ''; side.innerHTML = failed ? RETRY : WAIT; fitVault(); lead({ ...spot(), glow: 0.2, spread: 0.2 }); return; }
