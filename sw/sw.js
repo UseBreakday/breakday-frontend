@@ -19,7 +19,9 @@ self.addEventListener('fetch', e => {
   if (e.request.mode === 'navigate') {
     const slow = new Promise(done => { setTimeout(done, 5000); });
     e.respondWith((async () => {
-      const kept = await caches.match('/', { cacheName: CACHE, ignoreVary: true }), fresh = fetch(e.request);
+      const path = url.pathname === '/judge' ? '/judge/' : url.pathname === '/index.html' ? '/' : url.pathname;
+      const kept = FILES.includes(path) ? await caches.match(path, { cacheName: CACHE, ignoreVary: true }) : undefined;
+      const fresh = fetch(e.request);
       if (!kept) return fresh;
       try { return await Promise.race([fresh, slow]) ?? kept; } catch { return kept; }
     })());

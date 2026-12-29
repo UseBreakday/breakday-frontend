@@ -15,6 +15,8 @@ Use Node 22 or later. Run `npm ci && npm run dev` and open the printed URL. Choo
 
 [Verify one completed Testnet vault](https://usedaybreak.org/proof.html) without signing. The five receipts and the current contract read are separate checks. The short-maturity test used direct contract calls. Only the sample interface can advance time.
 
+Explore the interactive verification center at `/judge/` and read the [technical verification guide](docs/verification.md). The guide distinguishes local simulations, recorded receipts and contract test coverage.
+
 > **Testnet only.** It uses test money. The [contract](https://github.com/UseBreakday/breakday-contract) behind it has not been audited.
 
 ## Testnet deposits and withdrawals

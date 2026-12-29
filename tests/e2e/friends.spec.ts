@@ -164,7 +164,15 @@ test('profile picture preview, cancel, save and remove',async({page})=>{
     }
   });
   await realVault(page);
-  await page.goto('/#profile');
+  await expect(page.locator('#v-vault h1')).toHaveText('Rent');
+  // Force an old vault render in the same event turn as navigation. A pending
+  // network redraw can otherwise mistake the new hash for a missing vault.
+  await page.evaluate(() => {
+    location.hash = '#profile';
+    document.querySelector<HTMLButtonElement>('#v-vault [data-act=hide]')!.click();
+  });
+  await expect(page).toHaveURL(/#profile$/);
+  await expect(page.locator('#v-profile')).toBeVisible();
   await expect(page.locator('[data-handle]')).toHaveText('@demo');
   const camera=page.locator('.photo-camera'),sheet=page.locator('#sheet');
   await camera.click();

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#08090b">
+<meta name="description" content="Explore Breakday's saving rules and verify recorded Stellar Testnet receipts.">
+<link rel="icon" href="/icon.svg?v=2">
+<title>Verification center · Breakday</title>
+</head>
+<body>
+<main>
+  <nav><a class="brand" href="/"><img src="/icon.svg?v=2" alt="" width="36" height="36">Breakday</a><span class="network">Testnet only</span></nav>
+  <header>
+    <h1>See your savings rules in action.</h1>
+    <p>Explore the complete vault lifecycle without connecting a wallet. Then check the recorded Testnet transactions independently.</p>
+  </header>
+  <section class="panel" aria-labelledby="practice-title">
+    <div class="section-head"><div><p class="kicker">Local practice</p><h2 id="practice-title">Try a vault</h2></div><button type="button" id="reset" class="small secondary">Reset</button></div>
+    <p class="muted">Simulated test USDC. No wallet, signature, network transaction or real money. You can advance time here only. Withdraw all closes the practice vault.</p>
+    <label for="rule">Vault rule</label>
+    <select id="rule"><option value="wait">Two-day wait</option><option value="strict">Strict lock</option><option value="emergency">Emergency access (25%)</option><option value="flexible">Flexible</option></select>
+    <p id="rule-description" class="muted"></p>
+    <div class="metrics">
+      <div><span>Vault balance</span><strong id="balance">0</strong><small>test USDC</small></div>
+      <div><span>Available now</span><strong id="available">0</strong><small>test USDC</small></div>
+    </div>
+    <div class="clock"><span id="clock-text">Day 0 of 7</span><span id="opening-text">Goal: day 7</span></div>
+    <progress id="progress" max="7" value="0" aria-label="Practice time toward goal"></progress>
+    <p id="vault-state" class="state">Not created</p>
+    <p id="result" role="status" class="result">Create a practice vault to begin.</p>
+    <div class="actions" aria-label="Vault actions">
+      <button data-action="create">Create · 5 USDC</button><button data-action="add">Add · 2 USDC</button>
+      <button data-action="withdraw">Withdraw all</button><button data-action="ask">Request early access</button>
+      <button data-action="cancel">Cancel request</button><button data-action="share">Use emergency share</button>
+      <button data-action="other">Try as non-owner</button>
+    </div>
+    <div class="time-actions"><button class="secondary" data-action="advance">Advance 48 hours</button><button class="secondary" data-action="mature">Go to goal date</button></div>
+    <details><summary>Suggested walkthrough</summary><ol><li>Create a Two-day wait vault, then add 2 USDC.</li><li>Try withdrawing immediately — the request is blocked.</li><li>Request early access, then cancel it.</li><li>Advance 48 hours; try withdrawing again.</li><li>Go to the original goal date, withdraw and try withdrawing again.</li></ol></details>
+    <h3>Activity</h3><ol id="activity" class="activity"><li>No actions yet.</li></ol>
+  </section>
+  <section class="panel" aria-labelledby="evidence-title">
+    <p class="kicker">Recorded on Testnet</p><h2 id="evidence-title">Check the real evidence</h2>
+    <p>One documented Wait vault was created, funded, requested early, cancelled and paid out using direct contract calls. The practice session above does not prove contract execution.</p>
+    <div class="proof-grid"><div><strong>5</strong><span>Recorded transaction receipts</span></div><div><strong>7 USDC</strong><span>Recorded total saved</span></div></div>
+    <a class="button" href="/proof.html">Open receipt verifier <span aria-hidden="true">→</span></a>
+    <p class="muted">Compare the exact transaction hashes, ledgers and owner with Stellar, and check the current contract state separately. A failed or expired lookup is reported as unavailable, not verified.</p>
+  </section>
+  <section class="panel">
+    <h2>What enforces the rules?</h2>
+    <div class="architecture"><div><strong>Breakday</strong><span>Plan, review and sign</span></div><span aria-hidden="true">→</span><div><strong>Soroban</strong><span>Owner, asset and timing checks</span></div><span aria-hidden="true">→</span><div><strong>Stellar Testnet</strong><span>Vault state and receipts</span></div></div>
+    <p class="muted">The contract is the authority for actual withdrawals. Local practice is an educational model, not a security audit. Testnet only; no independent audit or Mainnet readiness is claimed.</p>
+    <a href="/">Return to Breakday</a>
+  </section>
+</main>
+<script type="module" src="/src/verification.ts"></script>
+</body>
+</html>

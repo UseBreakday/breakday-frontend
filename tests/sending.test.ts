@@ -1,5 +1,5 @@
 import { ledger } from './ledger';
-import { Account, Keypair, nativeToScVal, TransactionBuilder } from '@stellar/stellar-sdk';
+import { Account, Asset, Keypair, nativeToScVal, Operation, TransactionBuilder } from '@stellar/stellar-sdk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChainStore } from '../src/chain';
 import { config } from '../src/config';
@@ -26,6 +26,31 @@ afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe('sending on a bad connection', () => {
   it('goes through when nothing goes wrong', async () => { const s = stellar(), c = store(s); expect(await c.pay(you, 10_000_000n)).toBe('done'); expect(c.wallet).toBe(70_000_000n); expect(s.sent).toHaveLength(1); });
+  it('builds the fixed test USDC payment and refuses a wallet-substituted asset before broadcast', async () => {
+    const s = stellar();
+    let checked = false;
+    const changed = {
+      address: key.publicKey(),
+      sign: async (x: string) => {
+        const tx = TransactionBuilder.fromXDR(x, config.passphrase);
+        if ('innerTransaction' in tx) throw new Error('Unexpected fee bump');
+        const op = tx.operations[0];
+        if (!op || op.type !== 'payment') throw new Error('Expected a payment');
+        expect(op.asset.code).toBe('USDC');
+        expect(op.asset.issuer).toBe(config.usdcIssuer);
+        expect(op.destination).toBe(you);
+        checked = true;
+        const substitute = TransactionBuilder.cloneFrom(tx, { networkPassphrase: config.passphrase })
+          .clearOperations().addOperation(Operation.payment({ destination: you, asset: Asset.native(), amount: op.amount })).build();
+        substitute.sign(key);
+        return substitute.toXDR();
+      },
+    };
+    const c = new ChainStore(changed, s.server as never, async () => {});
+    await expect(c.pay(you, 10_000_000n)).rejects.toThrow('Your wallet changed the request');
+    expect(checked).toBe(true);
+    expect(s.sent).toHaveLength(0);
+  });
   it('never calls a finished payment a failure because the look afterwards failed', async () => {
     const failure = stellar();
     const read = failure.server.getLedgerEntries;
