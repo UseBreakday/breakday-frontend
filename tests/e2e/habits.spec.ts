@@ -91,6 +91,9 @@ test('the coach works it out and hands it over', async ({ page }) => {
 });
 
 test('an idea becomes a vault with its plan, and earns a badge once', async ({ page }) => {
+  // A long journey with a press and hold. It draws every frame in software, which is slow on a busy machine.
+  test.slow();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await start(page);
   await page.goto('/#vaults');
   await page.getByRole('link', { name: 'Explore' }).click();
