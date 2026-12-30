@@ -9,6 +9,12 @@
 ![network Testnet](https://img.shields.io/badge/network-Testnet-007ACC)
 [![license MIT](https://img.shields.io/badge/license-MIT-70A500)](LICENSE)
 
+## For judges
+
+**A student can undo a panic withdrawal of tuition money.** [Try it on Stellar Testnet](https://usedaybreak.org/judge/#live) (one click, no wallet), then see [the proof for each judging criterion and how Breakday differs](https://github.com/UseBreakday/breakday-deploy#for-judges).
+
+## What it is
+
 Breakday helps students and renters set rules for accessing savings before they deposit. A Wait vault gives the owner time to cancel an early request. The contract enforces the earlier of the original date and 48 hours after the request.
 
 ## How to run
