@@ -466,3 +466,16 @@ body:has(.view.app){background:linear-gradient(transparent 40px,var(--bg) 360px)
 .in-app .toast.high.on{transform:translate(-50%,0)}
 .toast.kept{width:min(360px,calc(100vw - 32px));border-radius:20px;padding:18px 20px;text-align:center;background:light-dark(#fff,#2c2c2e);color:var(--ink);box-shadow:0 12px 40px rgba(0,0,0,.28)}
 .toast.kept::before{content:'✓';display:grid;place-items:center;width:40px;height:40px;margin:0 auto 10px;border-radius:50%;background:#1256e8;color:#fff;font-size:20px}
+/* A floating glass tab bar. The current tab sits in a capsule and its icon fills. */
+@media(max-width:600px){
+.tabs:not([hidden]){left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));padding:5px 6px;border:0;border-radius:999px;background:light-dark(rgba(255,255,255,.74),rgba(40,40,42,.7));-webkit-backdrop-filter:blur(24px) saturate(1.8);backdrop-filter:blur(24px) saturate(1.8);box-shadow:inset 0 0 0 .5px light-dark(rgba(255,255,255,.9),rgba(255,255,255,.18)),0 0 0 .5px light-dark(rgba(0,0,0,.08),rgba(0,0,0,.4)),0 10px 30px rgba(0,0,0,.18)}
+.tabs a{min-height:54px;border-radius:999px;color:var(--ink);transition:background-color .25s}
+.tabs a[aria-current]{background:light-dark(rgba(0,0,0,.08),rgba(0,0,0,.45));color:light-dark(#1256e8,#fff)}
+.tabs a[aria-current] svg{fill:currentColor}
+.tabs a[aria-current][data-tab=vaults] circle+circle{fill:light-dark(#fff,#1c1c1e);stroke:none}
+.tabs a[aria-current][data-tab=insights] svg{stroke-width:3.4}
+.tabs button{width:50px;height:50px;background:#1256e8;color:#fff}
+.in-app main{padding-bottom:calc(100px + env(safe-area-inset-bottom))}
+.in-app .toast:not(.high){bottom:calc(100px + env(safe-area-inset-bottom))}
+}
+@media(max-width:600px) and (prefers-reduced-transparency:reduce){.tabs:not([hidden]){background:light-dark(#fff,#1e1e21)!important}}
