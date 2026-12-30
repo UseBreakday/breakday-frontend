@@ -111,6 +111,13 @@ test('starting a vault, with a name that tries to be code', async ({ page }) => 
 });
 
 test('a plan comes before the wallet, and survives leaving the page', async ({ page }) => {
+  // Exercise the wallet-app route even on a host with a platform passkey.
+  // passkey.spec.ts separately covers choosing a wallet from the passkey dialog.
+  await page.addInitScript(() => {
+    if (typeof PublicKeyCredential !== 'undefined') {
+      PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable = async () => false;
+    }
+  });
   await page.goto('/');
   await page.locator('#nav-go').click();
   await expect(page.locator('#chip')).toBeHidden();

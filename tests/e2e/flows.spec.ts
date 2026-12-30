@@ -89,6 +89,13 @@ test('small things: the calendar’s key, and filters that stay where they were'
 });
 
 test('closing Albedo’s window, or a browser that blocks it, never leaves Breakday stuck', async ({ page, context }) => {
+  // Exercise the wallet-app route even on a host with a platform passkey.
+  // passkey.spec.ts separately covers choosing a wallet from the passkey dialog.
+  await page.addInitScript(() => {
+    if (typeof PublicKeyCredential !== 'undefined') {
+      PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable = async () => false;
+    }
+  });
   await quiet(page);
   await context.route('https://albedo.link/**', r => r.fulfill({ contentType: 'text/html', body: '<h1>Albedo</h1>' }));
   await page.goto('/#vaults');
