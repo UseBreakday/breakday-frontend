@@ -1,5 +1,7 @@
 # Breakday frontend
 
+[Verification guide](https://github.com/UseBreakday/breakday-deploy/blob/main/VERIFICATION.md) · [Run two vaults on Stellar Testnet](https://usedaybreak.org/judge/#live)
+
 [![CI](https://github.com/UseBreakday/breakday-frontend/actions/workflows/ci.yml/badge.svg)](https://github.com/UseBreakday/breakday-frontend/actions/workflows/ci.yml)
 ![Vite 8](https://img.shields.io/badge/Vite-8-646CFF)
 ![TypeScript 7](https://img.shields.io/badge/TypeScript-7-3178C6)

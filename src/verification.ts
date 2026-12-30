@@ -35,6 +35,7 @@ select.addEventListener('change', reset);
 document.querySelectorAll<HTMLButtonElement>('[data-action]').forEach(button => button.addEventListener('click', () => {
   const { state, message, outcome } = applyPractice(model, button.dataset.action as Action);
   model = state;
+  if (['ask','cancel','withdraw'].includes(button.dataset.action ?? '')) el('feedback').hidden = false;
   el('result').textContent = message;
   el('result').className = 'result ' + outcome;
   if (activity.firstElementChild?.textContent === 'No actions yet.') activity.replaceChildren();
@@ -46,3 +47,36 @@ document.querySelectorAll<HTMLButtonElement>('[data-action]').forEach(button => 
   render();
 }));
 render();
+
+const liveButton = el<HTMLButtonElement>('live-run');
+const liveStatus = el('live-status');
+const log = el('live-log');
+liveButton.addEventListener('click', async () => {
+  if (liveButton.disabled) return;
+  liveButton.disabled = true;
+  log.replaceChildren();
+  liveStatus.textContent = 'Connecting to Stellar Testnet…';
+  try {
+    const {runTestnet} = await import('./live-run');
+    await runTestnet((label, hash) => {
+      const row = document.createElement('li');
+      row.textContent = label;
+      if (hash) {
+        const link = document.createElement('a');
+        link.href = 'https://stellar.expert/explorer/testnet/tx/' + hash;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = 'Receipt ↗';
+        link.setAttribute('aria-label', 'Receipt for ' + label);
+        row.append(' ', link);
+      }
+      log.append(row);
+    }, message => { liveStatus.textContent = message; });
+    liveStatus.textContent = 'Complete · Two vaults and four blocked attempts checked.';
+    liveButton.textContent = 'Run complete';
+  } catch {
+    liveStatus.textContent = 'Run incomplete. Last step: ' + liveStatus.textContent + ' Check the recorded receipts below or try again later with a new test account.';
+    liveButton.disabled = false;
+    liveButton.textContent = 'Retry with a new test account';
+  }
+});

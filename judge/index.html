@@ -13,7 +13,7 @@
   <nav><a class="brand" href="/"><img src="/icon.svg?v=2" alt="" width="36" height="36">Breakday</a><span class="network">Testnet only</span></nav>
   <header>
     <h1>See your savings rules in action.</h1>
-    <p>Explore the complete vault lifecycle without connecting a wallet. Then check the recorded Testnet transactions independently.</p>
+    <p>Try a cancellation below, run a live Testnet check or verify five recorded transactions. No personal wallet needed.</p><p><a href="#live">Live run ↓</a>　<a href="/proof.html">Receipts ↗</a>　<a href="https://github.com/UseBreakday/breakday-deploy/blob/main/VERIFICATION.md">Technical guide ↗</a></p>
   </header>
   <section class="panel" aria-labelledby="practice-title">
     <div class="section-head"><div><p class="kicker">Local practice</p><h2 id="practice-title">Try a vault</h2></div><button type="button" id="reset" class="small secondary">Reset</button></div>
@@ -38,6 +38,22 @@
     <div class="time-actions"><button class="secondary" data-action="advance">Advance 48 hours</button><button class="secondary" data-action="mature">Go to goal date</button></div>
     <details><summary>Suggested walkthrough</summary><ol><li>Create a Two-day wait vault, then add 2 USDC.</li><li>Try withdrawing immediately — the request is blocked.</li><li>Request early access, then cancel it.</li><li>Advance 48 hours; try withdrawing again.</li><li>Go to the original goal date, withdraw and try withdrawing again.</li></ol></details>
     <h3>Activity</h3><ol id="activity" class="activity"><li>No actions yet.</li></ol>
+  </section>
+  <section class="panel" id="feedback" hidden>
+    <h2>Did the opening date match your expectations?</h2>
+    <p>After cancelling, what date did you expect and what did you see? If you got stuck, tell us where. You can include NG or GH if comfortable.</p>
+    <p class="muted">Optional private feedback. Your email app opens a draft. Sending reveals your email address. Leave out wallet details, keys and personal finances. We’ll ask separately before quoting you.</p>
+    <a class="button" href="mailto:hello@usedaybreak.org?subject=Breakday%20practice%20feedback&amp;body=I%20expected%3A%20%0AWhat%20I%20saw%3A%20%0AWhat%20confused%20me%3A%20%0ACountry%20%28optional%29%3A%20">Draft feedback email</a>
+    <p class="muted">Or write to hello@usedaybreak.org</p>
+  </section>
+  <section class="panel" id="live" aria-labelledby="live-title">
+    <p class="kicker">Live on Stellar Testnet · about 3 minutes</p>
+    <h2 id="live-title">Can the saver change their mind?</h2>
+    <p>Watch a seven-day vault switch to a two-day wait, then return to its original date. Take the emergency share once. A second vault pays out after a real 90-second deadline.</p>
+    <p class="muted">Starting creates a disposable Testnet account in this tab and signs public test transactions automatically. No real money. The key is never saved. Remaining test funds are abandoned. Blocked attempts are unsigned simulations. Keep this tab open.</p>
+    <button id="live-run" type="button">Start live Testnet run</button>
+    <p id="live-status" role="status" class="muted">Requires Stellar Testnet, Friendbot and a test USDC quote. This run does not join Founding 100.</p>
+    <ol class="run-log" id="live-log"></ol>
   </section>
   <section class="panel" aria-labelledby="evidence-title">
     <p class="kicker">Recorded on Testnet</p><h2 id="evidence-title">Check the real evidence</h2>
