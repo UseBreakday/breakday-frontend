@@ -440,3 +440,42 @@ body[data-view=profile] #stale:not(:empty){position:static;transform:none;margin
 body[data-view=profile] main:has(#stale:not(:empty)){padding-top:calc(100px + env(safe-area-inset-top))}
 body[data-view=profile] #stale:not(:empty)+#v-profile{padding-top:12px;padding-bottom:60px}
 #stale button{white-space:nowrap}
+
+/* light wallet look: one balance, grouped lists, an 8pt rhythm */
+:root{--bg:light-dark(#f2f2f7,#000);--card:light-dark(#fff,#1c1c1e)}
+body:has(.view.app){background:linear-gradient(transparent 40px,var(--bg) 360px) top/100% 360px no-repeat,linear-gradient(light-dark(#e5edff,#0d1730),light-dark(#e5edff,#0d1730)) top/100% 360px no-repeat var(--bg)}
+.app .summary-panel{display:flex;flex-direction:column;background:none;padding:8px 0 0;text-align:center}
+.app .summary-panel>p:first-child{font-size:15px;color:var(--soft)}
+.app .summary-panel h1{font-size:56px;margin:4px 0 0}
+.app .money-actions{order:1;gap:8px;margin:24px 0 0}
+.app .money-actions .pill{min-height:50px;border-radius:14px;font-size:15px}
+.app .money-actions .pill.soft{background:var(--card);color:light-dark(#1256e8,#86b6ff)}
+.app .summary-panel>:not(p:first-child,h1,.money-actions){order:2}
+.app .summary-panel .balances{display:flex;flex-direction:column;gap:0;margin:24px 0 0;padding:0 16px;background:var(--card);border-radius:14px;text-align:left}
+.app .summary-panel .balances>div{flex-direction:row;justify-content:space-between;align-items:center;min-height:44px}
+.app .summary-panel .balances>div+div{border-top:.5px solid light-dark(rgba(60,60,67,.29),rgba(84,84,88,.65))}
+.app .summary-panel .balances span{font-size:16px;color:var(--ink)}
+.app .summary-panel .balances b{font-size:16px;font-weight:600;letter-spacing:-.01em}
+.app .summary-panel>p:not(:first-child),.app .summary-panel>small{margin:8px 16px 0;text-align:left;font-size:13px;color:var(--soft)}
+.app .summary-panel .balances>.purse{margin:0;padding:0;background:none;border-radius:0;box-shadow:none;flex-wrap:nowrap}
+.app .summary-panel .purse b{font-size:16px;font-weight:600;letter-spacing:-.01em}
+.app .summary-panel+.unlock-link{margin-top:16px;padding:0 16px;background:var(--card);border-radius:14px;font-size:16px}
+.app .sample-note{margin:8px 16px 0;font-size:13px}
+.in-app main .pill.dark,.in-app dialog .pill.dark{background:#1256e8;color:#fff}
+.in-app .toast.high{top:max(84px,calc(env(safe-area-inset-top) + 76px));bottom:auto;transform:translate(-50%,-260px)}
+.in-app .toast.high.on{transform:translate(-50%,0)}
+.toast.kept{width:min(360px,calc(100vw - 32px));border-radius:20px;padding:18px 20px;text-align:center;background:light-dark(#fff,#2c2c2e);color:var(--ink);box-shadow:0 12px 40px rgba(0,0,0,.28)}
+.toast.kept::before{content:'✓';display:grid;place-items:center;width:40px;height:40px;margin:0 auto 10px;border-radius:50%;background:#1256e8;color:#fff;font-size:20px}
+/* A floating glass tab bar. The current tab sits in a capsule and its icon fills. */
+@media(max-width:600px){
+.tabs:not([hidden]){left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));padding:5px 6px;border:0;border-radius:999px;background:light-dark(rgba(255,255,255,.74),rgba(40,40,42,.7));-webkit-backdrop-filter:blur(24px) saturate(1.8);backdrop-filter:blur(24px) saturate(1.8);box-shadow:inset 0 0 0 .5px light-dark(rgba(255,255,255,.9),rgba(255,255,255,.18)),0 0 0 .5px light-dark(rgba(0,0,0,.08),rgba(0,0,0,.4)),0 10px 30px rgba(0,0,0,.18)}
+.tabs a{min-height:54px;border-radius:999px;color:var(--ink);transition:background-color .25s}
+.tabs a[aria-current]{background:light-dark(rgba(0,0,0,.08),rgba(0,0,0,.45))}
+.tabs a[aria-current] svg{fill:currentColor}
+.tabs a[aria-current][data-tab=vaults] circle+circle{fill:light-dark(#fff,#1c1c1e);stroke:none}
+.tabs a[aria-current][data-tab=insights] svg{stroke-width:3.4}
+.tabs button{width:50px;height:50px;background:#1256e8;color:#fff}
+.in-app main{padding-bottom:calc(100px + env(safe-area-inset-bottom))}
+.in-app .toast:not(.high){bottom:calc(100px + env(safe-area-inset-bottom))}
+}
+@media(max-width:600px) and (prefers-reduced-transparency:reduce){.tabs:not([hidden]){background:light-dark(#fff,#1e1e21)!important}}

@@ -1253,6 +1253,26 @@ function vault(): void {
     vault();
   });
 }
+/** The moment someone changes their mind: the light flares, the days roll back and the date is named. */
+function keptShut(): void {
+  const v = current();
+  if (!v) return say('Good. It stays shut.');
+  say(`Good. It stays shut. Your date is back: ${full(opensAt(v))}.`, 4800, 'kept');
+  if (calm()) return;
+  scrollTo({ top: 0, behavior: 'smooth' });
+  nudge({ glow: pose(v).glow + 1, flare: 2 }, 6);
+  setTimeout(() => { if (current()?.id === v.id) lead(pose(v), 2.5); }, 700);
+  const label = $('#vault-mid').querySelector('span'), last = label?.textContent ?? '', days = daysUntil(opensAt(v));
+  if (!label || days <= 2 || !last.includes(`${days} days`)) return;
+  const from = performance.now();
+  const roll = (t: number) => {
+    if (!label.isConnected) return;
+    const p = clamp((t - from) / 1100);
+    label.textContent = p < 1 ? last.replace(`${days} days`, `${Math.round(2 + (days - 2) * (1 - (1 - p) ** 3))} days`) : last;
+    if (p < 1) requestAnimationFrame(roll);
+  };
+  requestAnimationFrame(roll);
+}
 const addText = () => store.wallet === null ? 'Balance unavailable' : (amount > store.wallet ? 'Not enough in your wallet' : `Add ${usd(amount)}`);
 const facts = (v: Vault) => `<div class="card"><dl><div><dt>${v.closed ? 'Date you chose' : 'Opens'}</dt><dd>${full(v.openAt)}</dd></div>${left(v) && !v.closed ? `<div><dt>To get there</dt><dd>${balance(perWeek(left(v), daysUntil(v.openAt)))} a week</dd></div>` : ''}${v.closed ? '' : `<div><dt>Kind of lock</dt><dd>${RULES[v.rule].name}</dd></div>`}${v.giver ? `<div><dt>A gift from</dt><dd>${esc(brief(v.giver))}</dd></div>` : ''}<div><dt>Started</dt><dd>${full(v.createdAt)}</dd></div>${v.friend ? `<div><dt>Friend</dt><dd>${esc(v.friend)}</dd></div>` : ''}</dl></div>`;
 function log(v: Vault): string {
@@ -1324,7 +1344,7 @@ $('#vault-side').addEventListener('click', async e => {
     const choice = await ask(`<h2>Remove ${esc(name)}?</h2><p>They won’t hear about this vault any more, and their link stops working.</p><div class="st"><button class="pill dark big full" data-x="no" autofocus>Keep them</button><button class="pill soft big full" data-x="yes">Remove</button></div>`);
     if (choice === 'yes' && (await run('Removing them.', () => api.remove(v.id))).ok) { await meet(); say(`${name} is removed`); }
   }
-  if (action === 'undo') { const r = await run(APPROVE, () => store.cancelEarly(v.id)); vault(); if (r.ok) say('Good. It stays shut.'); }
+  if (action === 'undo') { const r = await run(APPROVE, () => store.cancelEarly(v.id)); vault(); if (r.ok) keptShut(); }
   if (action === 'skip' && store instanceof SampleStore) { store.skip(v.id); vault(); scrollTo({ top: 0, behavior: 'smooth' }); }
   if (action === 'early') {
     const at = Math.min(Date.now() + 2 * DAY, v.openAt);
@@ -1332,7 +1352,7 @@ $('#vault-side').addEventListener('click', async e => {
     if (choice !== 'yes') return;
     const r = await run(APPROVE, () => store.askEarly(v.id));
     vault();
-    if (r.ok) { say('Asked. It opens in two days unless you change your mind.'); scrollTo({ top: 0, behavior: 'smooth' }); }
+    if (r.ok) { say('Asked. It opens in two days unless you change your mind.', 3600, 'high'); scrollTo({ top: 0, behavior: 'smooth' }); }
   }
 });
 

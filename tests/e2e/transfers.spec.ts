@@ -86,12 +86,14 @@ test('currency selection and primary actions follow the site theme', async ({ pa
     await page.emulateMedia({ colorScheme });
     const ink = colorScheme === 'light' ? 'rgb(0, 0, 0)' : 'rgb(255, 255, 255)';
     const bg = colorScheme === 'light' ? 'rgb(242, 242, 247)' : 'rgb(0, 0, 0)';
-    for (const selector of ['.fx-codes [aria-pressed=true]', '.pill.dark']) {
-      await expect(dialog.locator(selector)).toHaveCSS('background-color', ink);
-      await expect(dialog.locator(selector)).toHaveCSS('color', bg);
-    }
+    // The chosen currency follows the theme. The main action is Breakday's blue in both.
+    const selected = dialog.locator('.fx-codes [aria-pressed=true]');
+    await expect(selected).toHaveCSS('background-color', ink);
+    await expect(selected).toHaveCSS('color', bg);
+    await expect(dialog.locator('.pill.dark')).toHaveCSS('background-color', 'rgb(18, 86, 232)');
+    await expect(dialog.locator('.pill.dark')).toHaveCSS('color', 'rgb(255, 255, 255)');
     await dialog.getByText('Review deposit').click();
-    await expect(dialog.getByText('Confirm deposit')).toHaveCSS('background-color', ink);
+    await expect(dialog.getByText('Confirm deposit')).toHaveCSS('background-color', 'rgb(18, 86, 232)');
     await page.screenshot({ animations: 'disabled', path: info.outputPath(colorScheme + '.png') });
     await dialog.getByText('Edit', { exact: true }).click();
   }
