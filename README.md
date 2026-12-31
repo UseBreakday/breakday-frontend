@@ -174,6 +174,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems privately, as [
 
 Breakday's UI was designed by [DesignByDami](https://github.com/DesignByDami).
 
+[See the design in Figma](https://www.figma.com/design/kCWcnGQDFBRFCuMklNwRiZ/Breakday?node-id=0-1).
+
 ## Research and testing
 
 Research and testing by [zbpchocolate-ship-it](https://github.com/zbpchocolate-ship-it).
