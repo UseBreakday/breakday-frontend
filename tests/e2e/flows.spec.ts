@@ -8,8 +8,14 @@ const quiet = (page: Page) => page.route('**/api/v1/**', r => r.fulfill({ status
 /** A press as slow as a real thumb, with something happening in the middle of it. */
 async function slowPress(page: Page, name: string, during: () => Promise<unknown>) {
   const b = page.getByRole('button', { name, exact: true }).first();
-  await b.scrollIntoViewIfNeeded();
-  const box = (await b.boundingBox())!;
+  // The page may redraw while we line up the press, which replaces the button. Line up again if so.
+  let box = { x: 0, y: 0, width: 0, height: 0 };
+  await expect(async () => {
+    await b.scrollIntoViewIfNeeded({ timeout: 1000 });
+    const found = await b.boundingBox({ timeout: 1000 });
+    expect(found).not.toBeNull();
+    box = found!;
+  }).toPass({ timeout: 10_000 });
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
   await during();
