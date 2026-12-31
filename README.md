@@ -17,6 +17,20 @@
 
 Breakday helps students and renters set rules for accessing savings before they deposit. A Wait vault gives the owner time to cancel an early request. The contract enforces the earlier of the original date and 48 hours after the request.
 
+## How it works
+
+Screens from the demo, which uses sample money, shown in iPhone 18 frames.
+
+![Start a vault: pick a reason, set the goal, choose your rule](docs/screens/1-start-a-vault.webp)
+
+![Add money: your vaults, ways to add, quick add](docs/screens/2-add-money.webp)
+
+![Stay shut: ask to open early, the two-day wait, keep it shut](docs/screens/3-stay-shut.webp)
+
+![Open on the day: the day has come, confirm, the money is yours](docs/screens/4-open-day.webp)
+
+![Keep track: insights, notifications, explore](docs/screens/5-track.webp)
+
 ## How to run
 
 Use Node 22 or later. Run `npm ci && npm run dev` and open the printed URL. Choose **Try demo** for a sample session without keys. No environment variables are needed for the sample. For the full stack see the [review guide](https://github.com/UseBreakday/breakday-deploy#full-orbit-review).
