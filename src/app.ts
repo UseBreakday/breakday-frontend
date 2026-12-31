@@ -1,3 +1,5 @@
+import { config } from './config';
+import { autoCard, autoForm, autoProblem } from './autosave';
 import { editPhoto, clearSocial, updateSocial, openChat } from "./chat";
 import { deck, mountDeck } from './deck';
 import { drawer, receipt, transferButtons } from './transfers';
@@ -27,7 +29,7 @@ import { explore, friendsPage, avatar, dashboard, eye, firstName, inbox, insight
 import { between, deposits, growth, sum, opensAt, type Filter, type Moment as Happened, type Sort } from './stats';
 import { addPage, addedCard, brief, giftForm, giftPage, giftsPage, isAddress, OCCASIONS, outCard, ruleStep, sooner, ways, type Added, type Card, type CardText, type GiftView, type Occasion, type Pot, type PotView } from './gifts';
 import { canAsk, MIN_GIFT, RULES, STRICT_DAYS, takeable } from './rules';
-import { KIND_ORDER, SECOND, Shown, type Kind, type NewGift, type Rule, type Store, type Vault } from './types';
+import { type AutoSave, KIND_ORDER, SECOND, Shown, type Kind, type NewGift, type Rule, type Store, type Vault } from './types';
 import { connect, hasVarial, restore, type Wallet } from './wallet';
 import { addressIn, confirmSheet, goodId, memoBytes, receiveSheet, sendForm, type Memo } from './pay';
 import { canPasskey, elsewhere, unlockWord } from './support';
@@ -575,6 +577,48 @@ $('#v-profile').addEventListener('change', e => {
   if (name === 'receipts' && f.checked && !store.sample && !me?.emailVerified) say(me?.email ? 'Saved. Press the link we emailed you to start getting receipts.' : 'Saved. Add your email below to get receipts.', 5000);
   else if (f.type !== 'checkbox') say('Saved');
 });
+
+/* Saving by itself */
+const autos = new Map<number, AutoSave | null>();
+const canAuto = (v: Vault) => Boolean(config.autoId) && serviceOn && !store.sample && Boolean(store.startAuto) && v.id >= SECOND && !v.earlyAt;
+function autoOf(v: Vault): string {
+  if (!canAuto(v)) return '';
+  if (!autos.has(v.id)) void lookAuto(v.id);
+  return autoCard(autos.get(v.id));
+}
+const asking = new Set<number>();
+async function lookAuto(id: number): Promise<void> {
+  if (asking.has(id)) return;
+  asking.add(id);
+  try { autos.set(id, (await store.autoSave!(id))); vault(); } catch (error) { console.warn('We couldn’t look up auto-save.', error); } finally { asking.delete(id); }
+}
+/** The contract has it now. Telling the service is what gets it run. */
+async function tellService(id: number, done: string): Promise<void> {
+  await lookAuto(id);
+  try { await api.watchAuto(id); say(done, 5000); } catch { say('Your wallet approved it, but we couldn’t reach our service. Open this page again and choose Change.', 8000); }
+}
+async function setAuto(v: Vault): Promise<void> {
+  if (!(await signIn())) return;
+  const field = (n: string) => $<HTMLInputElement>(`#sheet [name=${n}]`);
+  let picked: { amount: bigint; every: number; times: number } | null = null;
+  const choice = await ask(autoForm(v, autos.get(v.id) ?? null), pressed => {
+    if (pressed !== 'save') return null;
+    const amount = parseUsd(field('amount').value), every = Number(field('every').value), times = Number(field('times').value), wrong = autoProblem(v, amount, every, times);
+    if (!wrong) picked = { amount: amount!, every, times };
+    return wrong;
+  });
+  const p = picked as { amount: bigint; every: number; times: number } | null;
+  if (choice !== 'save' || !p) return;
+  const r = await run(APPROVE, () => store.startAuto!(v.id, p.amount, p.every, p.times));
+  vault();
+  if (r.ok) await tellService(v.id, 'Auto-save is on');
+}
+async function stopAuto(v: Vault): Promise<void> {
+  if (!(await signIn())) return;
+  const r = await run(APPROVE, () => store.stopAuto!(v.id));
+  vault();
+  if (r.ok) await tellService(v.id, 'Auto-save is off. What you saved stays in the vault.');
+}
 
 /* Add money from anywhere */
 const planOf = (v: Vault) => (store.sample || (desk !== 'off' && desk !== 'asking' && desk !== 'down') ? planCard(v, plans.find(p => p.vaultId === v.id), scene().moments ?? [], store.wallet, store.sample || desk === 'in') : '');
@@ -1241,7 +1285,7 @@ function vault(): void {
   const early = v.earlyAt && !day ? `<div class="card"><h3>Opens early, ${esc(withTime(v.earlyAt))}</h3><p class="soft">You can still change your mind.</p><button class="pill dark" style="margin-top:14px" data-do="undo">Keep it shut</button></div>` : '';
   const accessLink=day||v.earlyAt||!canAsk(v)?'':'<button class="pill soft full" data-do="early">Ask to open it early</button>';
   const options=`<div class="card vault-actions"><h3>${RULES[v.rule].name}</h3><p class="soft">${day?'Your full balance is ready.':v.rule==='emergency' && v.shareUsed?'You used your emergency withdrawal. You can still ask to open the vault after a two-day wait.':esc(RULES[v.rule].long(v.percent))}</p>${transferButtons(store.wallet !== null && !day && !v.earlyAt)}${accessLink}</div>`;
-  side.innerHTML = head + early + options + (serviceOn && !store.sample ? '<a class="pill soft full" href="#founding">Founding 100 · Progress & feedback</a>' : '') + (day ? `<div class="card"><h3>${v.earlyAt && v.openAt > Date.now() ? 'Your wait is over' : 'You made it'}</h3><p class="soft">Hold to open, or tap and confirm. All ${shown(v.saved)} goes straight to your wallet.</p></div>` : outCard(v) + add + planOf(v) + addedCard(v, pots.find(p => p.vaultId === v.id), added, store.sample || v.id >= SECOND) + friendCard(v) + facts(v)) + log(v)
+  side.innerHTML = head + early + options + (serviceOn && !store.sample ? '<a class="pill soft full" href="#founding">Founding 100 · Progress & feedback</a>' : '') + (day ? `<div class="card"><h3>${v.earlyAt && v.openAt > Date.now() ? 'Your wait is over' : 'You made it'}</h3><p class="soft">Hold to open, or tap and confirm. All ${shown(v.saved)} goes straight to your wallet.</p></div>` : outCard(v) + add + autoOf(v) + planOf(v) + addedCard(v, pots.find(p => p.vaultId === v.id), added, store.sample || v.id >= SECOND) + friendCard(v) + facts(v)) + log(v)
     + (store.sample && !day ? `<p class="demo">Only in the sample: <button data-do="skip">${v.earlyAt ? 'skip the two days' : 'skip to the day'}</button></p>` : '');
   if (day) hold($('#open-it'), p => {
     nudge({ blade: Math.min(1, p * 4), iris: p * 0.42, flare: 0.8 + p * 0.4, glow: look(v).glow + p * 0.6, R: pose(v).R * (1 + p * 0.12) }, 14);
@@ -1324,6 +1368,8 @@ $('#vault-side').addEventListener('click', async e => {
     void logo.offsetWidth;
     logo.classList.add('fed');
   }
+  if (action === 'auto') await setAuto(v);
+  if (action === 'auto-stop') await stopAuto(v);
   if (action === 'plan') await makePlan(v);
   if (action === 'take') await takeOut(v);
   if (action === 'finish') await finishFlexible(v);

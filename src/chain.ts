@@ -5,10 +5,12 @@ import {
 import { config } from './config';
 import { UNIT } from './money';
 import type { Memo, Payee } from './pay';
-import { KIND_ORDER, SECOND, Shown, type Gift, type NewGift, type NewVault, type Rule, type Store, type Vault, type WalletState } from './types';
+import { KIND_ORDER, SECOND, Shown, type AutoSave, type Gift, type NewGift, type NewVault, type Rule, type Store, type Vault, type WalletState } from './types';
 
 const PAGE = 20;
 const TEST_USDC = 50n;
+/** How long a token approval lasts: just under the network's longest, about six months. */
+const APPROVAL_LEDGERS = 3_110_000;
 /** Any valid address works as the source of a read, because reads are never sent. */
 const READER = 'GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF';
 
@@ -274,6 +276,25 @@ export class ChainStore implements Store {
     const tx = this.last;
     await this.catchUp();
     return tx;
+  }
+  async autoSave(id: number): Promise<AutoSave | null> {
+    const a = await this.read<Record<string, unknown> | null | undefined>(config.autoId, 'get', this.me, u32(id - SECOND));
+    return a ? { amount: BigInt(a.amount as bigint), every: Number(a.every), next: Number(a.next) * 1000, left: Number(a.left) } : null;
+  }
+  /** Always as far ahead as allowed, so that setting one vault up never cuts short the approval another relies on. */
+  private async approveUntil() {
+    const { latestLedger } = await this.again(() => this.server.getLedgerEntries(xdr.LedgerKey.account(new xdr.LedgerKeyAccount({ accountId: Keypair.fromPublicKey(this.address).xdrAccountId() }))));
+    return u32(latestLedger + APPROVAL_LEDGERS);
+  }
+  async startAuto(id: number, amount: bigint, every: number, times: number) {
+    // The saving arrives as a contribution, so the vault has to take money from outside first.
+    if (!this.vaults.find(v => v.id === id)?.accepting) await this.setAccepting(id, true);
+    await this.call(config.autoId, 'start', u32(id - SECOND), i128(amount), nativeToScVal(BigInt(every), { type: 'u64' }), u32(times), await this.approveUntil());
+    await this.catchUp();
+  }
+  async stopAuto(id: number) {
+    await this.call(config.autoId, 'stop', u32(id - SECOND), await this.approveUntil());
+    await this.catchUp();
   }
   async give(g: NewGift) {
     const id = await this.call<number>(config.vaultsId, 'give', who(g.recipient), planOf({ ...g, target: g.amount }), i128(g.amount));

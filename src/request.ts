@@ -57,6 +57,23 @@ function onlyPays(auth: readonly xdr.SorobanAuthorizationEntry[], call: Contract
   });
 }
 
+/** Automatic saving: the only thing beneath it may be an approval for the auto-save contract to take the owner's USDC. */
+function auto(method: string, args: unknown[], auth: readonly xdr.SorobanAuthorizationEntry[], call: Contract, me: string, nameOf: (id: number) => string | undefined): Request {
+  const [entry, ...others] = auth;
+  if (!entry || others.length) return strange();
+  const root = entry.rootInvocation, [sub, ...more] = root.subInvocations;
+  if (entry.credentials.type !== 'sorobanCredentialsSourceAccount' || root.function.type !== 'sorobanAuthorizedFunctionTypeContractFn' || !same(root.function.contractFn, call) || !sub || more.length) return strange();
+  if (sub.function.type !== 'sorobanAuthorizedFunctionTypeContractFn' || sub.subInvocations.length || target(sub.function.contractFn) !== config.usdcId || called(sub.function.contractFn) !== 'approve') return strange();
+  const [from, spender, allowed, ...rest] = sub.function.contractFn.args.map(x => scValToNative(x) as unknown);
+  if (from !== me || spender !== target(call) || typeof allowed !== 'bigint' || allowed < 0n || rest.length !== 1) return strange();
+  const vault: [string, string] = ['Vault', nameOf(Number(args[0]) + SECOND) ?? `Number ${Number(args[0]) + 1}`];
+  if (method === 'stop' && args.length === 2) return { title: 'Stop auto-save', button: 'Stop it', facts: [vault, ['Still approved for other vaults', usd(allowed)]], note: '' };
+  if (method !== 'start' || args.length !== 5) return strange();
+  const [, amount, every, times] = args;
+  if (typeof amount !== 'bigint' || amount <= 0n || typeof every !== 'bigint' || typeof times !== 'number' || allowed < amount * BigInt(times)) return strange();
+  return { title: 'Start auto-save', button: 'Start it', facts: [vault, ['Each time', usd(amount)], ['How often', every === 86_400n ? 'Every day' : `Every ${Number(every / 86_400n)} days`], ['Times', String(times)], ['Approved for auto-save, in all', usd(allowed)]], note: 'It moves only from your wallet into your own vaults, and you can stop it.' };
+}
+
 export function understand(envelope: string, me: string, nameOf: (id: number) => string | undefined = () => undefined, now = Date.now()): Request {
   let tx: Transaction | FeeBumpTransaction;
   try { tx = TransactionBuilder.fromXDR(envelope, config.passphrase); } catch { return strange(); }
@@ -83,9 +100,11 @@ export function understand(envelope: string, me: string, nameOf: (id: number) =>
   }
   if (tx.operations.length !== 1 || first!.type !== 'invokeHostFunction' || first!.func.type !== 'hostFunctionTypeInvokeContract') return strange();
   const call = first!.func.invokeContract, contract = target(call);
-  if (contract !== config.contractId && contract !== config.vaultsId) return strange();
+  const saving = Boolean(config.autoId) && contract === config.autoId;
+  if (!saving && contract !== config.contractId && contract !== config.vaultsId) return strange();
   const [who, ...args] = call.args.map(x => scValToNative(x) as unknown);
   if (who !== me) return strange();
+  if (saving) return auto(called(call), args, first!.auth ?? [], call, me, nameOf);
   const { pays, note = '', ...rest } = meaning(called(call), args, contract === config.vaultsId, nameOf);
   if (!onlyPays(first!.auth ?? [], call, me, pays)) return strange();
   return { ...rest, note };

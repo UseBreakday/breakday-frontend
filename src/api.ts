@@ -56,6 +56,8 @@ export const api = {
   saveSettings: (p: Prefs) => call<void>('PUT', '/me/settings', p),
   plans: async () => (await call<{ plans: (Omit<Plan, 'amount' | 'step'> & { amount: string; step: string })[] }>('GET', '/plans')).plans.map(p => ({ ...p, amount: BigInt(p.amount), step: BigInt(p.step) })),
   savePlan: ({ vaultId, ...p }: Plan) => call<void>('PUT', `/vaults/${vaultId}/plan`, { ...p, amount: p.amount.toString(), step: p.step.toString() }),
+  /** Has the service look at the contract again, after automatic saving is started or stopped. */
+  watchAuto: (id: number) => call<void>('PUT', `/vaults/${id}/auto`),
   dropPlan: (id: number) => call<void>('DELETE', `/vaults/${id}/plan`),
   skips: async (): Promise<Skip[]> => (await call<{ items: { category: Category; vaultId: number; amount: string; at: number }[] }>('GET', '/skips')).items.map(x => ({ category: x.category, vaultId: x.vaultId, amount: BigInt(x.amount), at: x.at * 1000 })),
   skip: (txHash: string, category: Category) => call<void>('POST', '/skips', { txHash, category }),
