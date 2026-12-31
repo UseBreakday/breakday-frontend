@@ -170,6 +170,10 @@ See [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems privately, as [SECURITY.md](SECURITY.md) explains.
 
+## Design
+
+Breakday's UI was designed by [DesignByDami](https://github.com/DesignByDami).
+
 ## Licence
 
 [MIT](LICENSE). Stellar is a trademark of the Stellar Development Foundation. Breakday isn't connected to them.
