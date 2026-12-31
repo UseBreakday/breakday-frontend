@@ -9,8 +9,8 @@ export const config = {
   contractId: env.VITE_CONTRACT_ID || 'CDNW44BQFC3Z2P3C4VS66YCPOQME3M32WVJF7ZFL3LKDFUNAJFGIBGAV',
   /** The second contract: more kinds of rule, money from other people, and gifts. New vaults start here. */
   vaultsId: env.VITE_VAULTS_CONTRACT_ID || 'CCILSO3W3TLQHSCKO23IOR75WZUMI7ALKVVWF55ZIRI7PXABMOZHVT5G',
-  /** Does automatic saving. Empty until it is deployed, which hides the feature. */
-  autoId: env.VITE_AUTO_CONTRACT_ID || '',
+  /** Does automatic saving. The app offers it only when the backend says it can run the savings. */
+  autoId: env.VITE_AUTO_CONTRACT_ID || 'CBT7JZG6AXBDF6BBWMJ2JVNA676IU4C6ERDCTZCVBLLLP2F77D4B2JTE',
   usdcId: env.VITE_USDC_CONTRACT_ID || 'CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA',
   /** Where the backend is. Empty means there isn't one, and everything to do with friends stays off. */
   apiUrl: (env.VITE_API_URL || '').replace(/\/$/, ''),
