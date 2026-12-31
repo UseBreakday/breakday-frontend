@@ -1,4 +1,3 @@
-import { config } from './config';
 import { autoCard, autoForm, autoProblem } from './autosave';
 import { editPhoto, clearSocial, updateSocial, openChat } from "./chat";
 import { deck, mountDeck } from './deck';
@@ -294,6 +293,8 @@ function leave(): void {
 type Desk = 'off' | 'asking' | 'out' | 'in' | 'down';
 /** Friends and reminders need emails, so they stay "coming soon" until the service says emails are on. */
 let mailOn = false;
+/** Whether the backend can run automatic savings. Without that, setting one up would do nothing. */
+let autoOn = false;
 let desk: Desk = serviceOn ? 'out' : 'off', me: Me | null = null, friends = new Map<number, Friend>();
 const extras = new Map<number, { notes: Note[]; history: Moment[] }>();
 let activity: { moments: Happened[]; partial: boolean } | null = null, letters: Letter[] = [], plans: Plan[] = [], skips: Skip[] = [];
@@ -580,7 +581,7 @@ $('#v-profile').addEventListener('change', e => {
 
 /* Saving by itself */
 const autos = new Map<number, AutoSave | null>();
-const canAuto = (v: Vault) => Boolean(config.autoId) && serviceOn && !store.sample && Boolean(store.startAuto) && v.id >= SECOND && !v.earlyAt;
+const canAuto = (v: Vault) => autoOn && serviceOn && !store.sample && Boolean(store.startAuto) && v.id >= SECOND && !v.earlyAt;
 function autoOf(v: Vault): string {
   if (!canAuto(v)) return '';
   if (!autos.has(v.id)) void lookAuto(v.id);
@@ -1842,7 +1843,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', tint);
 applyTheme();
 if (serviceOn) {
   api.rates().then(r => { setRates(r); redraw(); }).catch(() => {});
-  api.features().then(f => { mailOn = f.emails; document.body.classList.toggle('friends', mailOn); pushKey = f.push ?? null; redraw(); void lookAtTaps(pushKey).then(() => { if (desk === 'in') renewTaps().catch(() => {}); redraw(); }); }).catch(() => {});
+  api.features().then(f => { mailOn = f.emails; autoOn = Boolean(f.auto); document.body.classList.toggle('friends', mailOn); pushKey = f.push ?? null; redraw(); void lookAtTaps(pushKey).then(() => { if (desk === 'in') renewTaps().catch(() => {}); redraw(); }); }).catch(() => {});
 }
 startLight();
 example();
