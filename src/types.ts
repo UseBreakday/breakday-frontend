@@ -51,6 +51,9 @@ export interface NewGift { recipient: string; name: string; kind: Kind; amount: 
 /** What the wallet still needs before it can save. */
 export type WalletState = 'unavailable' | 'ready' | 'needs-account' | 'needs-usdc';
 
+/** A saving that happens by itself. `next` is when the next one may be made. */
+export interface AutoSave { amount: bigint; every: number; next: number; left: number }
+
 /** The same screens run on the real contract and on sample data. */
 export interface Store {
   readonly sample: boolean;
@@ -82,6 +85,10 @@ export interface Store {
   /** Sends USDC to any wallet. Answers with Stellar's id for it. */
   pay(to: string, amount: bigint, memo?: Memo): Promise<string>;
   getTestMoney(): Promise<void>;
+  /** Automatic saving. Only a real wallet has these. */
+  autoSave?(id: number): Promise<AutoSave | null>;
+  startAuto?(id: number, amount: bigint, every: number, times: number): Promise<void>;
+  stopAuto?(id: number): Promise<void>;
 }
 
 /** A problem with a message that is ready to show. */
