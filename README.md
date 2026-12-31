@@ -174,6 +174,10 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems privately, as [
 
 Breakday's UI was designed by [DesignByDami](https://github.com/DesignByDami).
 
+## Research and testing
+
+Research and testing by [zbpchocolate-ship-it](https://github.com/zbpchocolate-ship-it).
+
 ## Licence
 
 [MIT](LICENSE). Stellar is a trademark of the Stellar Development Foundation. Breakday isn't connected to them.
