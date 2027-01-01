@@ -66,7 +66,7 @@ async function run<T>(waiting: string, job: () => Promise<T>): Promise<{ ok: tru
   if (busy) return { ok: false };
   busy = true;
   document.body.classList.add('busy');
-  if (!store.sample) say(waiting === APPROVE && wallet?.name === 'passkey' ? 'Sending it to Stellar. Give it a few seconds.' : waiting, 120_000);
+  if (!store.sample) say(waiting === APPROVE && wallet?.name === 'passkey' ? 'Sending it to Stellar. Give it a few seconds.' : waiting, 120_000, 'busy');
   try {
     const value = await job();
     if (!store.sample) $('#toast').classList.remove('on');
@@ -272,8 +272,9 @@ function bar(): void {
 $('#nav-wallet').addEventListener('click', async () => {
   if (store.sample) { if (await join()) location.hash = '#vaults'; return; }
   const a = store.address!;
-  const choice = await ask(`<h2>${store.wallet === null ? 'Balance unavailable' : balance(store.wallet)}</h2><p>${store.wallet === null ? 'We’ll check again automatically.' : `${referenceAmount(store.wallet)} Test USDC in your wallet, ready to save.`}</p><p class="soft" title="${esc(a)}">${esc(a.slice(0, 6))}…${esc(a.slice(-6))}</p><div class="st">${store.wallet === null ? '<button class="pill dark big full" data-x="retry">Try again</button>' : '<div class="pair"><button class="pill dark big" data-x="in" autofocus>Receive</button><button class="pill dark big" data-x="send">Send</button></div>'}${store.wallet !== null && store.wallet < units(5) ? '<button class="pill soft big full" data-x="get">Get test money</button>' : ''}${mailOn ? '<button class="pill soft big full" data-x="mail">Reminders and privacy</button>' : ''}<button class="pill soft big full" data-x="out">${wallet?.name === 'passkey' ? 'Leave this device' : 'Disconnect'}</button><button class="pill soft big full" data-x="ok">Done</button></div>`);
+  const choice = await ask(`<h2>${store.wallet === null ? 'Balance unavailable' : balance(store.wallet)}</h2><p>${store.wallet === null ? 'We’ll check again automatically.' : `${referenceAmount(store.wallet)} Test USDC in your wallet, ready to save.`}</p><p class="soft" title="${esc(a)}">${esc(a.slice(0, 6))}…${esc(a.slice(-6))}</p><button type="button" class="pill soft full" data-x="copy">Copy address</button><div class="st">${store.wallet === null ? '<button class="pill dark big full" data-x="retry">Try again</button>' : '<div class="pair"><button class="pill dark big" data-x="in" autofocus>Receive</button><button class="pill dark big" data-x="send">Send</button></div>'}${store.wallet !== null && store.wallet < units(5) ? '<button class="pill soft big full" data-x="get">Get test money</button>' : ''}${mailOn ? '<button class="pill soft big full" data-x="mail">Reminders and privacy</button>' : ''}<button class="pill soft big full" data-x="out">${wallet?.name === 'passkey' ? 'Leave this device' : 'Disconnect'}</button><button class="pill soft big full" data-x="ok">Done</button></div>`);
   if (choice === 'retry') return store instanceof SeenStore ? recover() : retryBalance();
+  if (choice === 'copy') return void navigator.clipboard.writeText(a).then(() => say('Address copied'), () => say('We couldn’t copy it. Try again.'));
   if (choice === 'get') { const r = await run(APPROVE, () => store.getTestMoney()); if (r.ok) { say(store.wallet === null ? unavailable : `You have ${usd(store.wallet)} to save`); route(); } }
   if (choice === 'mail') await reminders();
   if (choice === 'in') await moneyIn();
@@ -1083,6 +1084,7 @@ const TOUR: [string, string][] = [
   ['Feed it a little', 'Put in what you can, when you can. The light gets brighter as you get closer.'],
   ['Choose a withdrawal rule', 'Decide how much access you need before your date. You cannot change this rule after locking.'],
   ['Check before locking', 'A two-day wait lets you cancel an early request. A strict lock allows no early withdrawals, even in an emergency.'],
+  ['Find your way around', 'Vaults holds your savings. Insights shows your progress. “How it works” in Help brings this guide back.'],
 ];
 async function tour(): Promise<void> {
   setPrefs({ toured: true });
@@ -1782,7 +1784,7 @@ function route(): void {
     },
   });
   if (next === 'home') { hang('#sky-home'); showHome(); if (changed) Object.assign(now, want); if (hash === 'plan') $('#plan').scrollIntoView(); }
-  if (next === 'vaults') { list(); if (loaded && !prefs.toured && !store.sample === !!store.address) setTimeout(() => { if (view === 'vaults' && !prefs.toured && !$<HTMLDialogElement>('#sheet').open) void tour(); }, 900); }
+  if (next === 'vaults') { list(); if (loaded && !prefs.toured && !store.sample === !!store.address) setTimeout(() => { if (view === 'vaults' && !prefs.toured && !$<HTMLDialogElement>('#sheet').open) void tour(); }, 2500); }
   if (store.sample && next !== 'founding' && next !== 'home' && next !== 'new' && next !== 'coach' && next !== 'ideas') seenDemo = true;
   if (next === 'coach') showCoach();
   if (next === 'groups' || next === 'group') { showGroups(); void fetchGroups(); }
@@ -1864,4 +1866,10 @@ if (import.meta.env.MODE === 'test') Object.assign(window, {
   useStore: (s: Store, sign?: Wallet['sign']) => { store = s; example(); wallet = sign ? { name: 'albedo', address: s.address!, sign } : null; loaded = true; route(); void meet(); },
   theWallet: () => wallet,
   useWallet: async (address: string, sign: Wallet['sign']) => { wallet = { name: 'albedo', address, sign }; store = await onChain(wallet); example(); await load(); },
+});
+
+// Pressing anywhere on the date field opens the calendar, not only its small icon.
+document.addEventListener('click', e => {
+  const field = (e.target as Element).closest<HTMLInputElement>('#d-open');
+  try { field?.showPicker(); } catch { /* the field still works by typing */ }
 });

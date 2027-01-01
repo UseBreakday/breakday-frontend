@@ -19,14 +19,14 @@ test('someone new gets a short tour once, and can try locking one', async ({ pag
   await page.getByRole('link', { name: 'Explore demo' }).click();
   const sheet = page.locator('#sheet');
   await expect(sheet).toContainText('Pick something worth waiting for');
-  for (let i = 0; i < 3; i++) await sheet.getByRole('button', { name: 'Next' }).click();
+  for (let i = 0; i < 4; i++) await sheet.getByRole('button', { name: 'Next' }).click();
   await sheet.getByRole('button', { name: 'Back' }).click();
-  await expect(sheet).toContainText('Choose a withdrawal rule');
+  await expect(sheet).toContainText('Check before locking');
   await sheet.getByRole('button', { name: 'Next' }).click();
   await sheet.getByRole('button', { name: 'Try locking one' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('What’s it for?');
   await page.goto('/#vaults');
-  await page.waitForTimeout(1300);
+  await page.waitForTimeout(3000);
   await expect(sheet).not.toBeVisible();
 });
 
