@@ -34,11 +34,12 @@ export function inPlace(el: HTMLElement, html: string): void {
 
 let hide = 0;
 /** `look` dresses one message differently: `kept` for a vault left shut, `high` to stay clear of the card below. */
-export function say(text: string, ms = 3600, look: '' | 'kept' | 'high' = ''): void {
+export function say(text: string, ms = 3600, look: '' | 'kept' | 'high' | 'busy' = ''): void {
   const el = $('#toast');
   el.textContent = text;
   el.classList.toggle('kept', look === 'kept');
   el.classList.toggle('high', look === 'high');
+  el.classList.toggle('busy', look === 'busy');
   el.classList.add('on');
   clearTimeout(hide);
   hide = window.setTimeout(() => el.classList.remove('on'), ms);

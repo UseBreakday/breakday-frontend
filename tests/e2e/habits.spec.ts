@@ -46,6 +46,9 @@ test('a saving plan is set, followed, paused and stopped', async ({ page }) => {
 
 test('money not spent goes into a vault and is counted', async ({ page }) => {
   await start(page);
+  // The sample's skips are days old and the total is per month, so stay late enough in one that they all fall in it.
+  const now = new Date();
+  await page.clock.setFixedTime(new Date(now.getFullYear(), now.getMonth(), 28, 12));
   await page.goto('/#vaults');
   const v = page.locator('#v-vaults'), sheet = page.locator('#sheet');
   await v.getByText('Explore',{exact:true}).click();

@@ -67,7 +67,8 @@ export async function drawer(store: Store, direction: Direction, ready: (v: Vaul
         amount = full || maximum ? max : minor ? converted(minor, quote) : 0n;
         const invalid = amount <= 0n || amount > max;
         review.disabled = invalid;
-        $('#fx-value').textContent = !field.value.trim() ? '' : invalid ? (amount > max ? 'Above the available balance' : 'Enter a positive amount with up to 2 decimals') : usdc(amount);
+        $('#fx-value').classList.toggle('over', !!field.value.trim() && invalid);
+        $('#fx-value').textContent = !field.value.trim() ? '' : invalid ? (amount > max ? `Too much. You can ${deposit ? 'add' : 'take out'} up to ${prefs.hideBalance && !full ? 'your balance' : limit}.` : 'Enter a positive amount with up to 2 decimals') : usdc(amount);
       };
       field.oninput = () => { maximum = false; text = field.value; update(); };
       if (!full) $('#fx-max').onclick = () => { maximum = true; field.value = decimal(equivalent(max, quote)); update(); };

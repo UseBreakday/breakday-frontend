@@ -205,7 +205,7 @@ footer a{display:inline-flex;align-items:center;min-height:44px;font-weight:600}
 .list.log>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 14px;padding:11px 0}.log b{grid-area:1/1}.log .when{grid-area:2/1;font-size:13px}.log>div>span:last-child{grid-area:1/2/3/3;align-self:center;color:var(--ink)}
 .ideas{gap:12px}.ideas dl{display:grid;grid-template-columns:.8fr 1.3fr 1fr;gap:12px}.ideas dl div{display:grid;gap:2px;align-content:start;padding:0;border:0}.ideas dt{font-size:13px}.ideas dd{text-align:left;font-size:15px;line-height:1.3}
 /* Sheets rise from the bottom, where thumbs are */
-dialog{width:100vw;max-width:100vw;margin:auto 0 0;border-radius:32px 32px 0 0;padding:26px 20px calc(20px + env(safe-area-inset-bottom))}dialog[open]{animation:rise .42s cubic-bezier(.2,.85,.2,1) both}dialog[open]::backdrop{animation:dim .3s both}
+dialog{width:100vw;max-width:100vw;margin:auto 0 0;border-radius:32px 32px 0 0;padding:26px 20px calc(20px + env(safe-area-inset-bottom))}dialog[open]{animation:rise .55s cubic-bezier(.2,.85,.2,1) both}dialog[open]::backdrop{animation:dim .3s both}
 .in-app .toast{bottom:calc(92px + env(safe-area-inset-bottom))}.in-app main{padding-bottom:calc(86px + env(safe-area-inset-bottom))}.wrap{width:calc(100% - 40px)}}
 @keyframes rise{from{transform:translateY(60%);opacity:.4}}@keyframes dim{from{opacity:0}}
 @media(max-width:345px){.cheers{padding-left:0}.act.hero .pill{padding:0 18px;font-size:16px}.act.hero .row{flex-wrap:nowrap;gap:8px}.hold{padding:0 26px}.nav2 .pill{padding:0 22px}.me{gap:14px}.ava.big{width:68px;height:68px;font-size:30px}.strip>div{padding:0 14px}}
@@ -479,3 +479,10 @@ body:has(.view.app){background:linear-gradient(transparent 40px,var(--bg) 360px)
 .in-app .toast:not(.high){bottom:calc(100px + env(safe-area-inset-bottom))}
 }
 @media(max-width:600px) and (prefers-reduced-transparency:reduce){.tabs:not([hidden]){background:light-dark(#fff,#1e1e21)!important}}
+
+/* Tester feedback: a spinner while Stellar works, a clear limit, a softer focus ring. */
+.toast.busy{display:flex;align-items:center;gap:12px}
+.toast.busy::before{content:'';flex:none;width:18px;height:18px;border-radius:50%;border:3px solid rgba(255,255,255,.3);border-top-color:#fff;animation:turn .9s linear infinite}
+#fx-value.over{display:block;font-size:15px;line-height:1.35;color:light-dark(#c4261d,#ff8a80)}
+input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid color-mix(in srgb,#2f7bff 60%,transparent);outline-offset:1px;border-radius:16px}
+.date-label input[type=date]{cursor:pointer;min-height:56px;padding:0 18px;color-scheme:dark}
